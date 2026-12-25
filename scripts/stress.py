@@ -14,7 +14,7 @@ def run(seed):
         elif k < .82: a += ["--drag", spot() + "," + spot()]
         elif k < .87: a += ["--hub", str(r.randrange(2))]
         elif k < .90: a += ["--auto", str(r.randrange(2))]
-        elif k < .92: a += ["--rename"]
+        elif k < .92: a += [["--rename"], ["--refuse", str(r.randrange(2))], ["--room", r.choice(["area:living", "area:kitchen", "area:study"]) + "," + str(r.randrange(2))]][r.randrange(3)]
         elif k < .925: a += ["--wait", "61000"]
         else: a += ["--wait", str(r.randrange(10, 500))]
     p = subprocess.run(a, capture_output=True, text=True, timeout=120)

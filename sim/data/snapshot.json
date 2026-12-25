@@ -1,0 +1,3526 @@
+{
+ "schemaVersion": "dinodia.v1",
+ "homeId": "home:sample",
+ "streamId": "stream:sample",
+ "sequence": 100,
+ "generatedAt": "2026-12-25T09:41:00.000Z",
+ "revision": 1,
+ "data": {
+  "stateEvidenceVersion": 2,
+  "areas": [
+   {
+    "id": "area:living",
+    "homeId": "home:sample",
+    "originalName": "Living room",
+    "overrideName": null,
+    "revision": 1,
+    "lifecycle": "active"
+   },
+   {
+    "id": "area:kitchen",
+    "homeId": "home:sample",
+    "originalName": "Kitchen",
+    "overrideName": null,
+    "revision": 1,
+    "lifecycle": "active"
+   },
+   {
+    "id": "area:bathroom",
+    "homeId": "home:sample",
+    "originalName": "Bathroom",
+    "overrideName": null,
+    "revision": 1,
+    "lifecycle": "active"
+   },
+   {
+    "id": "area:hallway",
+    "homeId": "home:sample",
+    "originalName": "Hallway",
+    "overrideName": null,
+    "revision": 1,
+    "lifecycle": "active"
+   },
+   {
+    "id": "area:bedroom",
+    "homeId": "home:sample",
+    "originalName": "Bedroom",
+    "overrideName": null,
+    "revision": 1,
+    "lifecycle": "active"
+   },
+   {
+    "id": "area:main-bedroom",
+    "homeId": "home:sample",
+    "originalName": "Main bedroom",
+    "overrideName": null,
+    "revision": 1,
+    "lifecycle": "active"
+   },
+   {
+    "id": "area:study",
+    "homeId": "home:sample",
+    "originalName": "Study",
+    "overrideName": null,
+    "revision": 1,
+    "lifecycle": "active"
+   },
+   {
+    "id": "area:landing",
+    "homeId": "home:sample",
+    "originalName": "Landing",
+    "overrideName": null,
+    "revision": 1,
+    "lifecycle": "active"
+   }
+  ],
+  "devices": [
+   {
+    "id": "device:living-ceiling",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:living"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:living-ceiling",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:living-ceiling",
+      "surfaceId": null,
+      "controlId": "control:brightness",
+      "label": "Brightness",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "brightness",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 0,
+       "maximum": 100,
+       "step": 1,
+       "unit": "%"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:living-ceiling",
+      "surfaceId": null,
+      "controlId": "control:color_temp",
+      "label": "Colour temperature",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "color",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 153,
+       "maximum": 500,
+       "step": 1,
+       "unit": "mired"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:living-lamp",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:living"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:living-lamp",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:living-lamp",
+      "surfaceId": null,
+      "controlId": "control:brightness",
+      "label": "Brightness",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "brightness",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 0,
+       "maximum": 100,
+       "step": 1,
+       "unit": "%"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:living-lamp",
+      "surfaceId": null,
+      "controlId": "control:color_temp",
+      "label": "Colour temperature",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "color",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 153,
+       "maximum": 500,
+       "step": 1,
+       "unit": "mired"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:living-radiator",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Radiators",
+    "areaIds": [
+     "area:living"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:living-radiator",
+      "surfaceId": null,
+      "controlId": "control:target",
+      "label": "Target temperature",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "number",
+      "interactionKind": "thermostat",
+      "semanticRole": "target_temperature",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 5,
+       "maximum": 30,
+       "step": 0.5,
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:living-radiator",
+      "surfaceId": null,
+      "controlId": "control:room",
+      "label": "Room temperature",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "read_only",
+      "semanticRole": "ambient_temperature",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:living-radiator",
+      "surfaceId": null,
+      "controlId": "control:demand",
+      "label": "Running state",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "option",
+      "interactionKind": "read_only",
+      "semanticRole": "active_heat_demand",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "options": [
+        {
+         "value": "idle",
+         "label": "idle"
+        },
+        {
+         "value": "heat",
+         "label": "heat"
+        }
+       ]
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:kitchen-ceiling",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:kitchen"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:kitchen-ceiling",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:kitchen-ceiling",
+      "surfaceId": null,
+      "controlId": "control:brightness",
+      "label": "Brightness",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "brightness",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 0,
+       "maximum": 100,
+       "step": 1,
+       "unit": "%"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:kitchen-ceiling",
+      "surfaceId": null,
+      "controlId": "control:color_temp",
+      "label": "Colour temperature",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "color",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 153,
+       "maximum": 500,
+       "step": 1,
+       "unit": "mired"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:kitchen-worktop",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:kitchen"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:kitchen-worktop",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:kitchen-worktop",
+      "surfaceId": null,
+      "controlId": "control:brightness",
+      "label": "Brightness",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "brightness",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 0,
+       "maximum": 100,
+       "step": 1,
+       "unit": "%"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:kitchen-radiator",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Radiators",
+    "areaIds": [
+     "area:kitchen"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:kitchen-radiator",
+      "surfaceId": null,
+      "controlId": "control:target",
+      "label": "Target temperature",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "number",
+      "interactionKind": "thermostat",
+      "semanticRole": "target_temperature",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 5,
+       "maximum": 30,
+       "step": 0.5,
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:kitchen-radiator",
+      "surfaceId": null,
+      "controlId": "control:room",
+      "label": "Room temperature",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "read_only",
+      "semanticRole": "ambient_temperature",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:kitchen-radiator",
+      "surfaceId": null,
+      "controlId": "control:demand",
+      "label": "Running state",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "option",
+      "interactionKind": "read_only",
+      "semanticRole": "active_heat_demand",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "options": [
+        {
+         "value": "idle",
+         "label": "idle"
+        },
+        {
+         "value": "heat",
+         "label": "heat"
+        }
+       ]
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:kitchen-boiler",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Boiler",
+    "areaIds": [
+     "area:kitchen"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:kitchen-boiler",
+      "surfaceId": null,
+      "controlId": "control:target",
+      "label": "Target temperature",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "number",
+      "interactionKind": "thermostat",
+      "semanticRole": "target_temperature",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 5,
+       "maximum": 30,
+       "step": 0.5,
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:kitchen-boiler",
+      "surfaceId": null,
+      "controlId": "control:room",
+      "label": "Room temperature",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "read_only",
+      "semanticRole": "ambient_temperature",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "unit": "°C"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:bathroom-ceiling",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:bathroom"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bathroom-ceiling",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:bathroom-radiator",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Radiators",
+    "areaIds": [
+     "area:bathroom"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bathroom-radiator",
+      "surfaceId": null,
+      "controlId": "control:target",
+      "label": "Target temperature",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "number",
+      "interactionKind": "thermostat",
+      "semanticRole": "target_temperature",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 5,
+       "maximum": 30,
+       "step": 0.5,
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bathroom-radiator",
+      "surfaceId": null,
+      "controlId": "control:room",
+      "label": "Room temperature",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "read_only",
+      "semanticRole": "ambient_temperature",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bathroom-radiator",
+      "surfaceId": null,
+      "controlId": "control:demand",
+      "label": "Running state",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "option",
+      "interactionKind": "read_only",
+      "semanticRole": "active_heat_demand",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "options": [
+        {
+         "value": "idle",
+         "label": "idle"
+        },
+        {
+         "value": "heat",
+         "label": "heat"
+        }
+       ]
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:hallway-ceiling",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:hallway"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:hallway-ceiling",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:hallway-ceiling",
+      "surfaceId": null,
+      "controlId": "control:brightness",
+      "label": "Brightness",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "brightness",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 0,
+       "maximum": 100,
+       "step": 1,
+       "unit": "%"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:hallway-ceiling",
+      "surfaceId": null,
+      "controlId": "control:color_temp",
+      "label": "Colour temperature",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "color",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 153,
+       "maximum": 500,
+       "step": 1,
+       "unit": "mired"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:hallway-radiator",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Radiators",
+    "areaIds": [
+     "area:hallway"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:hallway-radiator",
+      "surfaceId": null,
+      "controlId": "control:target",
+      "label": "Target temperature",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "number",
+      "interactionKind": "thermostat",
+      "semanticRole": "target_temperature",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 5,
+       "maximum": 30,
+       "step": 0.5,
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:hallway-radiator",
+      "surfaceId": null,
+      "controlId": "control:room",
+      "label": "Room temperature",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "read_only",
+      "semanticRole": "ambient_temperature",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:hallway-radiator",
+      "surfaceId": null,
+      "controlId": "control:demand",
+      "label": "Running state",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "option",
+      "interactionKind": "read_only",
+      "semanticRole": "active_heat_demand",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "options": [
+        {
+         "value": "idle",
+         "label": "idle"
+        },
+        {
+         "value": "heat",
+         "label": "heat"
+        }
+       ]
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:bedroom-ceiling",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:bedroom"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bedroom-ceiling",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bedroom-ceiling",
+      "surfaceId": null,
+      "controlId": "control:brightness",
+      "label": "Brightness",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "brightness",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 0,
+       "maximum": 100,
+       "step": 1,
+       "unit": "%"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bedroom-ceiling",
+      "surfaceId": null,
+      "controlId": "control:color_temp",
+      "label": "Colour temperature",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "color",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 153,
+       "maximum": 500,
+       "step": 1,
+       "unit": "mired"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:bedroom-bedside",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:bedroom"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bedroom-bedside",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bedroom-bedside",
+      "surfaceId": null,
+      "controlId": "control:brightness",
+      "label": "Brightness",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "brightness",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 0,
+       "maximum": 100,
+       "step": 1,
+       "unit": "%"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bedroom-bedside",
+      "surfaceId": null,
+      "controlId": "control:color_temp",
+      "label": "Colour temperature",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "color",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 153,
+       "maximum": 500,
+       "step": 1,
+       "unit": "mired"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:bedroom-wardrobe",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:bedroom"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bedroom-wardrobe",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:bedroom-radiator",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Radiators",
+    "areaIds": [
+     "area:bedroom"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bedroom-radiator",
+      "surfaceId": null,
+      "controlId": "control:target",
+      "label": "Target temperature",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "number",
+      "interactionKind": "thermostat",
+      "semanticRole": "target_temperature",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 5,
+       "maximum": 30,
+       "step": 0.5,
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bedroom-radiator",
+      "surfaceId": null,
+      "controlId": "control:room",
+      "label": "Room temperature",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "read_only",
+      "semanticRole": "ambient_temperature",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:bedroom-radiator",
+      "surfaceId": null,
+      "controlId": "control:demand",
+      "label": "Running state",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "option",
+      "interactionKind": "read_only",
+      "semanticRole": "active_heat_demand",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "options": [
+        {
+         "value": "idle",
+         "label": "idle"
+        },
+        {
+         "value": "heat",
+         "label": "heat"
+        }
+       ]
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:main-bedroom-ceiling",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:main-bedroom"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:main-bedroom-ceiling",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:main-bedroom-ceiling",
+      "surfaceId": null,
+      "controlId": "control:brightness",
+      "label": "Brightness",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "brightness",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 0,
+       "maximum": 100,
+       "step": 1,
+       "unit": "%"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:main-bedroom-ceiling",
+      "surfaceId": null,
+      "controlId": "control:color_temp",
+      "label": "Colour temperature",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "color",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 153,
+       "maximum": 500,
+       "step": 1,
+       "unit": "mired"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:main-bedroom-bedside",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:main-bedroom"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:main-bedroom-bedside",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:main-bedroom-bedside",
+      "surfaceId": null,
+      "controlId": "control:brightness",
+      "label": "Brightness",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "brightness",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 0,
+       "maximum": 100,
+       "step": 1,
+       "unit": "%"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:main-bedroom-bedside",
+      "surfaceId": null,
+      "controlId": "control:color_temp",
+      "label": "Colour temperature",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "color",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 153,
+       "maximum": 500,
+       "step": 1,
+       "unit": "mired"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:main-bedroom-radiator",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Radiators",
+    "areaIds": [
+     "area:main-bedroom"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:main-bedroom-radiator",
+      "surfaceId": null,
+      "controlId": "control:target",
+      "label": "Target temperature",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "number",
+      "interactionKind": "thermostat",
+      "semanticRole": "target_temperature",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 5,
+       "maximum": 30,
+       "step": 0.5,
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:main-bedroom-radiator",
+      "surfaceId": null,
+      "controlId": "control:room",
+      "label": "Room temperature",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "read_only",
+      "semanticRole": "ambient_temperature",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:main-bedroom-radiator",
+      "surfaceId": null,
+      "controlId": "control:demand",
+      "label": "Running state",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "option",
+      "interactionKind": "read_only",
+      "semanticRole": "active_heat_demand",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "options": [
+        {
+         "value": "idle",
+         "label": "idle"
+        },
+        {
+         "value": "heat",
+         "label": "heat"
+        }
+       ]
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:study-desk",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:study"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:study-desk",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:study-desk",
+      "surfaceId": null,
+      "controlId": "control:brightness",
+      "label": "Brightness",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "brightness",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 0,
+       "maximum": 100,
+       "step": 1,
+       "unit": "%"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:study-desk",
+      "surfaceId": null,
+      "controlId": "control:color_temp",
+      "label": "Colour temperature",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "number",
+      "interactionKind": "slider",
+      "semanticRole": "color",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 153,
+       "maximum": 500,
+       "step": 1,
+       "unit": "mired"
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:study-radiator",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Radiators",
+    "areaIds": [
+     "area:study"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:study-radiator",
+      "surfaceId": null,
+      "controlId": "control:target",
+      "label": "Target temperature",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "number",
+      "interactionKind": "thermostat",
+      "semanticRole": "target_temperature",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "minimum": 5,
+       "maximum": 30,
+       "step": 0.5,
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:study-radiator",
+      "surfaceId": null,
+      "controlId": "control:room",
+      "label": "Room temperature",
+      "group": null,
+      "sortOrder": 1,
+      "valueType": "number",
+      "interactionKind": "read_only",
+      "semanticRole": "ambient_temperature",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "unit": "°C"
+      }
+     },
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:study-radiator",
+      "surfaceId": null,
+      "controlId": "control:demand",
+      "label": "Running state",
+      "group": null,
+      "sortOrder": 2,
+      "valueType": "option",
+      "interactionKind": "read_only",
+      "semanticRole": "active_heat_demand",
+      "readable": true,
+      "writable": false,
+      "automatable": false,
+      "observable": true,
+      "idempotency": "none",
+      "confirmationPolicy": "none",
+      "riskLevel": "low",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1,
+      "constraints": {
+       "options": [
+        {
+         "value": "idle",
+         "label": "idle"
+        },
+        {
+         "value": "heat",
+         "label": "heat"
+        }
+       ]
+      }
+     }
+    ],
+    "descriptorRevision": 1
+   },
+   {
+    "id": "device:landing-ceiling",
+    "homeId": "home:sample",
+    "managementClass": "property_device",
+    "ownerMembershipId": null,
+    "lifecycle": "installed",
+    "technicalLabel": "zigbee",
+    "customerLabel": "Lights",
+    "areaIds": [
+     "area:landing"
+    ],
+    "controls": [
+     {
+      "schemaVersion": 1,
+      "deviceId": "device:landing-ceiling",
+      "surfaceId": null,
+      "controlId": "control:power",
+      "label": "Power",
+      "group": null,
+      "sortOrder": 0,
+      "valueType": "boolean",
+      "interactionKind": "toggle",
+      "semanticRole": "power",
+      "readable": true,
+      "writable": true,
+      "automatable": true,
+      "observable": true,
+      "idempotency": "set_value",
+      "confirmationPolicy": "matching_observation",
+      "riskLevel": "normal",
+      "stepUpPolicy": "none",
+      "expectedReportingIntervalSeconds": 120,
+      "maxStateValiditySeconds": 420,
+      "catalogRevision": 1
+     }
+    ],
+    "descriptorRevision": 1
+   }
+  ],
+  "states": [
+   {
+    "deviceId": "device:living-ceiling",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": true,
+    "deviceAvailability": "online",
+    "analyticsActivity": "on",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": true,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "481a62f99dff6d50c4891d655caa3c8c2bbd49da24af8a273ea60d23818597fa",
+     "sourceKey": "51cf5db9057c496eafaa82b0ace41c444a2c4bcdcc788ad33e5dc3236d6d4364",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:living-ceiling",
+    "controlId": "control:brightness",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 80,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 80,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "66ccd5a8e89ed899ebe14ed0e14513799affe57518fa4effe1a5aa5986db9f92",
+     "sourceKey": "51cf5db9057c496eafaa82b0ace41c444a2c4bcdcc788ad33e5dc3236d6d4364",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:living-ceiling",
+    "controlId": "control:color_temp",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 292,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 292,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "df617d35a8f93da269c2d4357723f8bfd4523d76e295d791366eaaf1680eebaa",
+     "sourceKey": "51cf5db9057c496eafaa82b0ace41c444a2c4bcdcc788ad33e5dc3236d6d4364",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:living-lamp",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": false,
+    "deviceAvailability": "online",
+    "analyticsActivity": "off",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": false,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "cc87d6254dd016811e150a70c7e70a8ebbb80960c33bafc23618cf5b1c6d4829",
+     "sourceKey": "1d141737c209f031489f0cff1fc0319ee8dc93d81849b7a9e591c38ba4329230",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:living-lamp",
+    "controlId": "control:brightness",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 45,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 45,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "8298ac24da9a621e6501713bc171753a6c0e39cf884581ef6a44c3ec690c3978",
+     "sourceKey": "1d141737c209f031489f0cff1fc0319ee8dc93d81849b7a9e591c38ba4329230",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:living-lamp",
+    "controlId": "control:color_temp",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 431,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 431,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "4c7aced874b562d82b0fb67ecf24802d9de0d450c2fd49a81bc3bc9fc0ee286c",
+     "sourceKey": "1d141737c209f031489f0cff1fc0319ee8dc93d81849b7a9e591c38ba4329230",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:living-radiator",
+    "controlId": "control:target",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 21.5,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 21.5,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "f4a26376e8eab6a6f3f6e9cb4a6edf8e4bdb76ad5916afecb4897df826f5a848",
+     "sourceKey": "ad0345baabf40989f3bb0b150e7b0368dea006120d45a02adf8ea5b49f422779",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:living-radiator",
+    "controlId": "control:room",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 20.5,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 20.5,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "f09ef4d1e19255273aa279422f11e7ab6797dc84faea24c1199214f98da0edb0",
+     "sourceKey": "ad0345baabf40989f3bb0b150e7b0368dea006120d45a02adf8ea5b49f422779",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:living-radiator",
+    "controlId": "control:demand",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": "heat",
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": "heat",
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "fbb2df5cfad498aa0cfaa649527b299699c2c6c26a8eb83a1cb81f6cf77ff3a3",
+     "sourceKey": "ad0345baabf40989f3bb0b150e7b0368dea006120d45a02adf8ea5b49f422779",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:kitchen-ceiling",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": true,
+    "deviceAvailability": "online",
+    "analyticsActivity": "on",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": true,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "38330f845031997f4f502937082256f7352381000c849f31f95db47232f4caea",
+     "sourceKey": "733af6b5f7b55f774ca67bad3f92ceec9aa4a95a0847fd253472502f6df06e91",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:kitchen-ceiling",
+    "controlId": "control:brightness",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 100,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 100,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "6bb799bdd4cd51c4c6039c1f1a6c6969145a92d2a5b918a3857a93e1cff34559",
+     "sourceKey": "733af6b5f7b55f774ca67bad3f92ceec9aa4a95a0847fd253472502f6df06e91",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:kitchen-ceiling",
+    "controlId": "control:color_temp",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 222,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 222,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "33ff7d840cd78ef9da4fccdb8e4484d8fbdaf8fbd2367418a733a76161ae1420",
+     "sourceKey": "733af6b5f7b55f774ca67bad3f92ceec9aa4a95a0847fd253472502f6df06e91",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:kitchen-worktop",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": false,
+    "deviceAvailability": "online",
+    "analyticsActivity": "off",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": false,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "3e4d84fc317c8064a6781b42e18850d95c7edc072f3553788982807cf1778168",
+     "sourceKey": "f2600e8bfbf2cfb81e2a209fa3f3a78c67a147acb3a59e0cc51acaee6e49fd9f",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:kitchen-worktop",
+    "controlId": "control:brightness",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 60,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 60,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "87c3d7e5f7656ddf13f4bdf85bed674d9c4648536bdf1e0f2ee38726c77fa7f5",
+     "sourceKey": "f2600e8bfbf2cfb81e2a209fa3f3a78c67a147acb3a59e0cc51acaee6e49fd9f",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:kitchen-radiator",
+    "controlId": "control:target",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 20,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 20,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "a9c9e0010c088315be2bcc2f788bab306eb8ef066fc886b3d8d660e747db6504",
+     "sourceKey": "563c6bb5fb40dc3205b14ca052453ecf5bb1aaacec58b5f7ec5b029bd3081082",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:kitchen-radiator",
+    "controlId": "control:room",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 20.5,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 20.5,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "f018065b5ac6a01166ffa779c7c59ac20880ead3b0e77469f36124feb4550d49",
+     "sourceKey": "563c6bb5fb40dc3205b14ca052453ecf5bb1aaacec58b5f7ec5b029bd3081082",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:kitchen-radiator",
+    "controlId": "control:demand",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": "idle",
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": "idle",
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "b5cffca13c3e471b2bcd10b62daf600ad003e77ce068a89d97fc11b299f2ec79",
+     "sourceKey": "563c6bb5fb40dc3205b14ca052453ecf5bb1aaacec58b5f7ec5b029bd3081082",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:kitchen-boiler",
+    "controlId": "control:target",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 22,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 22,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "d54b87f5fdb4a18c0d2b825a8b63c52493768c55eed96d0d258ebbd5d370617f",
+     "sourceKey": "b0e36a67a7bfe194ca780ee1c1689d859c7500223c3138ac5eb008e14c8d1d9e",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:kitchen-boiler",
+    "controlId": "control:room",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 20,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 20,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "9041b589f15faa0aa56f92a17910e1b1096cc4afbf11b9e0b38aff6051a5d5b5",
+     "sourceKey": "b0e36a67a7bfe194ca780ee1c1689d859c7500223c3138ac5eb008e14c8d1d9e",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bathroom-ceiling",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": false,
+    "deviceAvailability": "online",
+    "analyticsActivity": "off",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": false,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "d8d44f148a4e0ec68439987f283087685de8f18d8d47515a377e3bb7d5f5f5d6",
+     "sourceKey": "10b23c9fa1ba627abfa49778548e03a968bf9e2147d9c0e42c749a8c9488c344",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bathroom-radiator",
+    "controlId": "control:target",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 21,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 21,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "9f0f5bc287a811203d284f7b8c99d9e5751303d6ff9993a932f1b79e9eba87cd",
+     "sourceKey": "a44484e232ae32ccf3a609a11dd26b3a4940ce79de9ea7c0e0593cba77b881b1",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bathroom-radiator",
+    "controlId": "control:room",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 21,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 21,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "837065b3a92e1f8080e96aebadcf8a43f1291bdf2ea8287fa0ed3d8d2193ced9",
+     "sourceKey": "a44484e232ae32ccf3a609a11dd26b3a4940ce79de9ea7c0e0593cba77b881b1",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bathroom-radiator",
+    "controlId": "control:demand",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": "idle",
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": "idle",
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "2f6409a5f4c669e360ec24f9ffeeceb4b82e259988e394e6a76fd3582d43e50e",
+     "sourceKey": "a44484e232ae32ccf3a609a11dd26b3a4940ce79de9ea7c0e0593cba77b881b1",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:hallway-ceiling",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": true,
+    "deviceAvailability": "online",
+    "analyticsActivity": "on",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": true,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "d9a9b389f2d313db642647a1d1de65696a321bb3e3fbbb7de5d17bbda72565e0",
+     "sourceKey": "56781492c2541419cba608d029a2e2c81b7eb3f2cc7d58cc9e4ee3949a1fe12a",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:hallway-ceiling",
+    "controlId": "control:brightness",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 35,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 35,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "ae785bf8eab87f6b092bb3179cad71729b3b9d91954f0c2f536624c8320cbd2a",
+     "sourceKey": "56781492c2541419cba608d029a2e2c81b7eb3f2cc7d58cc9e4ee3949a1fe12a",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:hallway-ceiling",
+    "controlId": "control:color_temp",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 396,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 396,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "8d7d4c6207d909d30b8676e85bf218960dfcc487acfdfd2dc4c59a72ed6afb94",
+     "sourceKey": "56781492c2541419cba608d029a2e2c81b7eb3f2cc7d58cc9e4ee3949a1fe12a",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:hallway-radiator",
+    "controlId": "control:target",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 18,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 18,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "a51fba537b494f306e1191001a9ebfdf67a9aeffb24cb98597b8918a9fe18eeb",
+     "sourceKey": "dfb771fda47f2983dbe3307b7f44d8b1099d66e57185d0cc3dd03c3a0bfb8afc",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:hallway-radiator",
+    "controlId": "control:room",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 19,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 19,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "22acfbb5218fa1c240ba0579b5941c6659fe2a2d2a28c2913dc7d90d4505051a",
+     "sourceKey": "dfb771fda47f2983dbe3307b7f44d8b1099d66e57185d0cc3dd03c3a0bfb8afc",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:hallway-radiator",
+    "controlId": "control:demand",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": "idle",
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": "idle",
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "fc8c36993cb64af99f2c73dff4423515454766fd7a661fd8d3a619a644d00e87",
+     "sourceKey": "dfb771fda47f2983dbe3307b7f44d8b1099d66e57185d0cc3dd03c3a0bfb8afc",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bedroom-ceiling",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": false,
+    "deviceAvailability": "online",
+    "analyticsActivity": "off",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": false,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "2e13520112c12f32029da4dd96a8635063974f5d778d8a428803b36d99a63b6a",
+     "sourceKey": "26198b048edf1a3fff01d4654341b4b18cb8d1a922af59c8f7dd6d92aa2d382c",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bedroom-ceiling",
+    "controlId": "control:brightness",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 70,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 70,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "024de0d13e7369c6dc9a55a5148b6024042c1119db5803ef018d5e6a4c0cf088",
+     "sourceKey": "26198b048edf1a3fff01d4654341b4b18cb8d1a922af59c8f7dd6d92aa2d382c",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bedroom-ceiling",
+    "controlId": "control:color_temp",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 361,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 361,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "7874a8577e5b3a2e8397033fcad8ec0300bf35053bf847803734eafed3fdd2db",
+     "sourceKey": "26198b048edf1a3fff01d4654341b4b18cb8d1a922af59c8f7dd6d92aa2d382c",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bedroom-bedside",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": true,
+    "deviceAvailability": "online",
+    "analyticsActivity": "on",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": true,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "d94874de500a38439e450f06fd3e2fd61cd8d9222eab89310f845722f669a4a6",
+     "sourceKey": "da08c444aa2b64dca952c5f1f247c5689ebb0390fc74d4adf686c7d73203d4d8",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bedroom-bedside",
+    "controlId": "control:brightness",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 20,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 20,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "4c36b5a4b3dec3e9ad76873a2239911f72ea08d229407d4c935c526fc456ca39",
+     "sourceKey": "da08c444aa2b64dca952c5f1f247c5689ebb0390fc74d4adf686c7d73203d4d8",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bedroom-bedside",
+    "controlId": "control:color_temp",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 500,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 500,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "5e0d8634df511650c2863606fb6b0da3cee5aeedeb7e34aae3d7572ded7c0d44",
+     "sourceKey": "da08c444aa2b64dca952c5f1f247c5689ebb0390fc74d4adf686c7d73203d4d8",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bedroom-wardrobe",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": null,
+    "receivedAt": null,
+    "validUntil": null,
+    "quality": "unavailable",
+    "value": null,
+    "deviceAvailability": "offline",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": false,
+     "observedAt": "2026-12-25T07:41:00.000Z",
+     "receivedAt": "2026-12-25T07:41:00.000Z",
+     "observationId": "8e03415803b3cb41de9cf1f9ed721a87375712f2fb3ea8b47668963ac3782949",
+     "sourceKey": "49ad411791930261b93661fc200a03ba21965c3f44c9a0cc0863552a33a41366",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "device_offline",
+     "guaranteeId": null,
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bedroom-radiator",
+    "controlId": "control:target",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 19,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 19,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "0f7e9caf31beb3bf1f296b2785ff1f4ec4330f6a7ceac79a2a3408b460d9da24",
+     "sourceKey": "6be699a43320345668ab40a2bed16334afe25397aa078fde4701bfeaaf435e40",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bedroom-radiator",
+    "controlId": "control:room",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 18.5,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 18.5,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "9fc1dd7971646fff876d9d6aa6633bc1c93b1a65a6a4182d0d276c29e0c46f7b",
+     "sourceKey": "6be699a43320345668ab40a2bed16334afe25397aa078fde4701bfeaaf435e40",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:bedroom-radiator",
+    "controlId": "control:demand",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": "heat",
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": "heat",
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "d3d4f9cec01af5b7a0398abd197316eaa06398c01a001b50d4e29109a864d82f",
+     "sourceKey": "6be699a43320345668ab40a2bed16334afe25397aa078fde4701bfeaaf435e40",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:main-bedroom-ceiling",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": false,
+    "deviceAvailability": "online",
+    "analyticsActivity": "off",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": false,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "52bf77ac3b888ae3721f3acc609c8786d624e45f02e9e39571ea34cf680ebde0",
+     "sourceKey": "f56fd3cd92471b98d1d5e476fd1433bdf833e0e4b3f27e3472061fc47cf37877",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:main-bedroom-ceiling",
+    "controlId": "control:brightness",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 70,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 70,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "04aee74a3df590c1f1bf1994206857f34d4ee4bec8a8ba1ce9f753d269a83683",
+     "sourceKey": "f56fd3cd92471b98d1d5e476fd1433bdf833e0e4b3f27e3472061fc47cf37877",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:main-bedroom-ceiling",
+    "controlId": "control:color_temp",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 327,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 327,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "3a6ad1b0750799f29240697a9f51d91a3bda479c77be73b081659fd0d908299a",
+     "sourceKey": "f56fd3cd92471b98d1d5e476fd1433bdf833e0e4b3f27e3472061fc47cf37877",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:main-bedroom-bedside",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": false,
+    "deviceAvailability": "online",
+    "analyticsActivity": "off",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": false,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "9be8765dc72ac77e57dca821d69b7b16c5d7ce06cac835e51df82564d07b41da",
+     "sourceKey": "89bbc33934b0fa30b6e1c206b0652c87032b0ab3519a73788f0f4e3cf75b6785",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:main-bedroom-bedside",
+    "controlId": "control:brightness",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 30,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 30,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "7e112c96639e770bcaf5f4839549d1c3b69920e06c969ee43965d854953e2c7f",
+     "sourceKey": "89bbc33934b0fa30b6e1c206b0652c87032b0ab3519a73788f0f4e3cf75b6785",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:main-bedroom-bedside",
+    "controlId": "control:color_temp",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 465,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 465,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "3a322ddf978c2f222dc8791d689d0794d0831e55e63c7de4d7d80c75c8e0c604",
+     "sourceKey": "89bbc33934b0fa30b6e1c206b0652c87032b0ab3519a73788f0f4e3cf75b6785",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:main-bedroom-radiator",
+    "controlId": "control:target",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 18,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 18,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "be71295c97cb55495ac7bbfecd2ceb21601f3acc686077fef0f36a5e903d5c7e",
+     "sourceKey": "92a982ab312952fd2c479296462926f8825be7d381f5ff6c4208153dbaf8be82",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:main-bedroom-radiator",
+    "controlId": "control:room",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 19.5,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 19.5,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "1b4ba6900c059e7ff4633b0f264cfa22a6313d37161ea87ce1c2bf31c8e69840",
+     "sourceKey": "92a982ab312952fd2c479296462926f8825be7d381f5ff6c4208153dbaf8be82",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:main-bedroom-radiator",
+    "controlId": "control:demand",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": "idle",
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": "idle",
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "04dfc7057dd569faab1f695dce20ce62253d7934c4e4e8e5ee2d080a831f314a",
+     "sourceKey": "92a982ab312952fd2c479296462926f8825be7d381f5ff6c4208153dbaf8be82",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:study-desk",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": true,
+    "deviceAvailability": "online",
+    "analyticsActivity": "on",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": true,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "7aa86b77bf039492f7639ba2115f5f3abe352f7dcad930034951fd011050303c",
+     "sourceKey": "26d6a75eb99e441d09b78b74345a08a2c7f7ee03bd2a9194e029db1a4ef2d178",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:study-desk",
+    "controlId": "control:brightness",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 90,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 90,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "79bc372246b8638476130ee4201060b095bad26736587f5a7d7bed458a2fb22a",
+     "sourceKey": "26d6a75eb99e441d09b78b74345a08a2c7f7ee03bd2a9194e029db1a4ef2d178",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:study-desk",
+    "controlId": "control:color_temp",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": 188,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 188,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "d1e1457a5f5ac1ad3b136bb904d3df2c403d2531b70cd1382fa1ed677e616078",
+     "sourceKey": "26d6a75eb99e441d09b78b74345a08a2c7f7ee03bd2a9194e029db1a4ef2d178",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:study-radiator",
+    "controlId": "control:target",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": null,
+    "receivedAt": null,
+    "validUntil": null,
+    "quality": "unknown",
+    "value": null,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 18,
+     "observedAt": "2026-12-25T08:26:00.000Z",
+     "receivedAt": "2026-12-25T08:26:00.000Z",
+     "observationId": "d9f0f4cf62cafec6a56c5d51497c807a438ddae1e325662fbd9e282439d117d5",
+     "sourceKey": "e45d2f5deec35f64c1ddcf52bf5ae0a2dd3076f2219cb9f6a2fb1e108fbacd6c",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "expired",
+     "guaranteeId": null,
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:study-radiator",
+    "controlId": "control:room",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": null,
+    "receivedAt": null,
+    "validUntil": null,
+    "quality": "unknown",
+    "value": null,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": 19,
+     "observedAt": "2026-12-25T08:26:00.000Z",
+     "receivedAt": "2026-12-25T08:26:00.000Z",
+     "observationId": "a8d31e4317c436f63d225fc67278a107c2c3418db833a012dd0b56989d488c13",
+     "sourceKey": "e45d2f5deec35f64c1ddcf52bf5ae0a2dd3076f2219cb9f6a2fb1e108fbacd6c",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "expired",
+     "guaranteeId": null,
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:study-radiator",
+    "controlId": "control:demand",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": null,
+    "receivedAt": null,
+    "validUntil": null,
+    "quality": "unknown",
+    "value": null,
+    "deviceAvailability": "online",
+    "analyticsActivity": "unknown",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": "idle",
+     "observedAt": "2026-12-25T08:26:00.000Z",
+     "receivedAt": "2026-12-25T08:26:00.000Z",
+     "observationId": "a66ec720245d333138d28e9c3aefbd2584db02984fe30a548f59fdac35976216",
+     "sourceKey": "e45d2f5deec35f64c1ddcf52bf5ae0a2dd3076f2219cb9f6a2fb1e108fbacd6c",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "expired",
+     "guaranteeId": null,
+     "policyRevision": 3
+    }
+   },
+   {
+    "deviceId": "device:landing-ceiling",
+    "controlId": "control:power",
+    "homeId": "home:sample",
+    "descriptorRevision": 1,
+    "revision": 1,
+    "observedAt": "2026-12-25T09:40:00.000Z",
+    "receivedAt": "2026-12-25T09:40:00.000Z",
+    "validUntil": "2026-12-25T09:47:00.000Z",
+    "quality": "fresh",
+    "value": true,
+    "deviceAvailability": "online",
+    "analyticsActivity": "on",
+    "stateEvidenceVersion": 2,
+    "lastReported": {
+     "value": true,
+     "observedAt": "2026-12-25T09:40:00.000Z",
+     "receivedAt": "2026-12-25T09:40:00.000Z",
+     "observationId": "fc5f60af01c65f0b84178730ee337c3d6265f5d531436805d66eea8e183be401",
+     "sourceKey": "7bac0a2c125125570761f8cf0cdeee2340c06f39d37e84cf4bb648699f25824c",
+     "sourceGeneration": 1,
+     "provenance": "device_report"
+    },
+    "evidence": {
+     "status": "verified",
+     "guaranteeId": "guarantee:sample",
+     "policyRevision": 3
+    }
+   }
+  ]
+ }
+}

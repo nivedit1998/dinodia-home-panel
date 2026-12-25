@@ -51,7 +51,7 @@ static void idle_text(void) {
         for (int r = 0; r < home->floors[f].room_count; r++) {
             const room_t *q = &home->floors[f].rooms[r];
             const heat_t *h = q->shown ? room_heat(q) : NULL;
-            if (h && h->kind == HEAT_RADIATOR && !heat_stale(home, h)) { sum += h->temp; n++; }
+            if (h && h->kind == HEAT_RADIATOR && h->has_temp && !heat_stale(home, h)) { sum += h->temp; n++; }
         }
     char t[32] = "";
     if (n) snprintf(t, sizeof t, "%.1f° inside", (double)(sum / n));
@@ -74,7 +74,7 @@ static void sleep_now(void) {
 }
 static void tick(lv_timer_t *t) {
     (void)t;
-    if (model_tick(home, TICK_MS)) { sheet_sync(); plan_refresh(); }
+    if (home_tick(home, TICK_MS)) { sheet_sync(); plan_refresh(); }
     if (ready && !idle_on && lv_display_get_inactive_time(NULL) > (uint32_t)idle_seconds * 1000) sleep_now();
 }
 static void setup_done(void) {
@@ -90,7 +90,12 @@ void ui_set_time(int h, int m) {
 }
 void ui_set_idle_seconds(int s) { idle_seconds = s; }
 void ui_hub_changed(void) {
-    w_anim(offline, ax_y, lv_obj_get_y(offline), home->hub_connected ? -50 : 14, MS_MOVE, 0, NULL);
+    static bool was = true;
+    static uint32_t layout;
+    if (was != home->hub_connected) w_anim(offline, ax_y, lv_obj_get_y(offline), home->hub_connected ? -50 : 14, MS_MOVE, 0, NULL);
+    was = home->hub_connected;
+    if (layout && layout != home->layout) sheet_rebuild();
+    layout = home->layout;
     sheet_sync(); plan_refresh(); idle_text();
 }
 
@@ -111,7 +116,7 @@ void ui_init(home_t *h, bool setup, void (*backlight)(int)) {
     lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), lv_color_hex(C_MUTED), 0);
     w_tap(gear, on_gear, NULL);
 
-    offline = w_box(page, (PANEL_W - 230) / 2, home->hub_connected ? -50 : 14, 230, 40, 0x3A1512, 20);
+    offline = w_box(page, (PANEL_W - 230) / 2, -50, 230, 40, 0x3A1512, 20);
     lv_obj_t *t = w_text(offline, "Hub not reachable", &inter_18, 0xFF8A80);
     lv_obj_align(t, LV_ALIGN_CENTER, 14, 0);
     lv_obj_align_to(w_text(offline, I_NOWIFI, &icons_22, 0xFF8A80), t, LV_ALIGN_OUT_LEFT_MID, -8, 0);
@@ -140,6 +145,7 @@ void ui_init(home_t *h, bool setup, void (*backlight)(int)) {
     show_time();
 
     lv_timer_create(tick, TICK_MS, NULL);
+    ui_hub_changed();
     if (setup) { lv_obj_add_flag(page, LV_OBJ_FLAG_HIDDEN); setup_start(screen, home, setup_done); }
     else setup_done();
 }

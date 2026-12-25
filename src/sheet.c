@@ -27,11 +27,16 @@ static lv_obj_t *big_text, *big_slider, *big_name, *big_extra[4], *big_power;
 
 static bool usable(const device_t *d) { return home->hub_connected && !d->offline; }
 static const char *icon_of(const device_t *d) { return d->kind == DEVICE_LAMP ? I_LAMP : d->on ? I_BULB_ON : I_BULB; }
+static void ago(int minutes, char *out, size_t n) {
+    if (minutes < 60) snprintf(out, n, " · %d min ago", minutes);
+    else if (minutes < 24 * 60) snprintf(out, n, " · %dh ago", minutes / 60);
+    else snprintf(out, n, " · %dd ago", minutes / (24 * 60));
+}
 static void state_of(const device_t *d, char *out, size_t n) {
-    if (d->offline) snprintf(out, n, "No response");
-    else if (!d->on) snprintf(out, n, "Off");
-    else if (d->level != NONE) snprintf(out, n, "%d%%", d->level);
-    else snprintf(out, n, "On");
+    if (d->offline) { snprintf(out, n, "No response"); return; }
+    if (!d->known) { snprintf(out, n, "Unknown"); return; }
+    int used = !d->on ? snprintf(out, n, "Off") : d->level != NONE ? snprintf(out, n, "%d%%", d->level) : snprintf(out, n, "On");
+    if (d->age && used > 0 && (size_t)used < n) ago(d->age, out + used, n - (size_t)used);
 }
 static void one_line(lv_obj_t *l, int width) {
     lv_obj_set_width(l, width);
@@ -54,9 +59,12 @@ static void paint(lv_obj_t *o, uint32_t c) { lv_obj_set_style_bg_color(o, lv_col
 
 static void show_target(float target) {
     const heat_t *h = &room->heat[heat];
-    bool calling = !h->offline && target > h->temp + 0.2f;
+    heat_t asked = *h;
+    if (target != h->target) { asked.target = target; asked.demand = NONE; }    /* preview while dragging */
+    bool calling = heat_calling(&asked);
     char t[24];
     if (heat_locked(home, h)) snprintf(t, sizeof t, calling ? "On" : "Off");
+    else if (!h->has_target && target == h->target) snprintf(t, sizeof t, "--");
     else snprintf(t, sizeof t, "%.1f°", (double)target);
     put(dial_target, t);
     lv_obj_set_style_arc_color(dial, lv_color_hex(calling ? C_ORANGE : C_LINE + 0x202020), LV_PART_INDICATOR);
@@ -71,21 +79,24 @@ void sheet_sync(void) {
         const heat_t *h = &room->heat[heat];
         bool locked = heat_locked(home, h), usable_heat = home->hub_connected && !h->offline && !locked;
         if (!lv_obj_has_state(dial, LV_STATE_PRESSED)) {
-            lv_arc_set_value(dial, (int)(h->target * 2 + 0.5f));
+            lv_arc_set_value(dial, (int)((h->target - h->min) / h->step + 0.5f));
             show_target(h->target);
         }
         char t[40];
         if (h->offline) snprintf(t, sizeof t, "No response");
+        else if (locked && home->hub_connected) snprintf(t, sizeof t, "Automatic");
+        else if (!h->has_temp) snprintf(t, sizeof t, "No reading");
         else if (!home->hub_connected) snprintf(t, sizeof t, "Last %.1f°", (double)h->temp);
-        else if (locked) snprintf(t, sizeof t, "Automatic");
-        else if (h->reading_age > STALE_MINUTES)
-            snprintf(t, sizeof t, "%.1f° · %dh ago", (double)h->temp, (h->reading_age + 30) / 60);
+        else if (!h->fresh && h->reading_age) {
+            int used = snprintf(t, sizeof t, "%.1f°", (double)h->temp);
+            ago(h->reading_age, t + used, sizeof t - (size_t)used);
+        }
         else snprintf(t, sizeof t, "Now %.1f°", (double)h->temp);
         put(dial_now, t);
         w_enable(dial, usable_heat);
         show(dial_step[0], !locked); show(dial_step[1], !locked);
-        w_enable(dial_step[0], usable_heat && h->target > TARGET_MIN);
-        w_enable(dial_step[1], usable_heat && h->target < TARGET_MAX);
+        w_enable(dial_step[0], usable_heat && h->target > h->min);
+        w_enable(dial_step[1], usable_heat && h->target < h->max);
         for (int i = 0; i < room->heat_count && tab[i]; i++) {
             put_name(lv_obj_get_child(tab[i], 0), room->heat[i].name);
             paint(tab[i], i == heat ? C_KEY : C_RAISED);
@@ -106,7 +117,7 @@ void sheet_sync(void) {
         tint(tile[i].state, on ? 0x6C6C70 : d->offline ? 0xFF8A80 : C_MUTED);
         if (tile[i].more) tint(lv_obj_get_child(tile[i].more, 0), on ? 0x8E8E93 : C_MUTED);
         w_enable(tile[i].box, usable(d));
-        show(tile[i].dot, d->pending_ms > 0);
+        show(tile[i].dot, d->pending);
     }
     if (detail && device >= 0) {
         const device_t *d = &room->devices[device];
@@ -213,16 +224,23 @@ static void on_more(lv_event_t *e) {
 }
 static void on_dial(lv_event_t *e) {
     if (syncing) return;
-    float v = lv_arc_get_value(dial) / 2.0f;
+    const heat_t *h = &room->heat[heat];
+    float v = h->min + (float)lv_arc_get_value(dial) * h->step;
     show_target(v);                                     /* preview while dragging */
-    if (lv_event_get_code(e) == LV_EVENT_RELEASED && v != room->heat[heat].target) { set_target(home, room, heat, v); changed(); }
+    if (lv_event_get_code(e) == LV_EVENT_RELEASED && v != h->target) { set_target(home, room, heat, v); changed(); }
 }
 static void on_step(lv_event_t *e) {
-    set_target(home, room, heat, room->heat[heat].target + (float)(int)(intptr_t)lv_event_get_user_data(e) * TARGET_STEP);
+    const heat_t *h = &room->heat[heat];
+    set_target(home, room, heat, h->target + (float)(int)(intptr_t)lv_event_get_user_data(e) * h->step);
     changed();
+}
+static void dial_range(void) {
+    const heat_t *h = &room->heat[heat];
+    lv_arc_set_range(dial, 0, (int)((h->max - h->min) / h->step + 0.5f));
 }
 static void on_tab(lv_event_t *e) {
     heat = (int)(intptr_t)lv_event_get_user_data(e);
+    syncing = true; dial_range(); syncing = false;
     sheet_sync();
 }
 static void on_close(lv_event_t *e) { (void)e; sheet_close(); }
@@ -273,7 +291,7 @@ void sheet_room(room_t *r) {
         dial = lv_arc_create(card);
         lv_obj_set_size(dial, 186, 186);
         lv_obj_align(dial, LV_ALIGN_TOP_MID, 0, 16);
-        lv_arc_set_range(dial, (int)(TARGET_MIN * 2), (int)(TARGET_MAX * 2));
+        dial_range();
         for (int part = 0; part < 2; part++) {
             lv_style_selector_t s = part ? LV_PART_INDICATOR : LV_PART_MAIN;
             lv_obj_set_style_arc_width(dial, 14, s);
@@ -320,6 +338,11 @@ void sheet_room(room_t *r) {
     slide_in();
     sheet_sync();
     if (was_open) w_anim(list, ax_opa, 60, 255, MS_FAST, 0, NULL);
+}
+
+void sheet_rebuild(void) {
+    if (!open || !room) return;
+    if (room->shown) sheet_room(room); else sheet_close();
 }
 
 static void on_brightness(lv_event_t *e) {

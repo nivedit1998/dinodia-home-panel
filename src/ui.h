@@ -8,6 +8,6 @@
 /* backlight: called with 1 to 100 */
 void ui_init(home_t *home, bool setup, void (*backlight)(int percent));
 void ui_set_time(int hour, int minute);
-void ui_hub_changed(void);         /* call after hub_connected or readings change */
+void ui_hub_changed(void);         /* call after hub_connected or any Hub message */
 void ui_set_idle_seconds(int seconds);
 #endif

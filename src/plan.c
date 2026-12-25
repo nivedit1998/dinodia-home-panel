@@ -176,7 +176,7 @@ static void draw(lv_event_t *e) {
         if (!r->shown) continue;
         int cx = sx(r->label.x), cy = sy(r->label.y) - 6;
         const heat_t *h = room_heat(r);
-        if (h) {
+        if (h && h->has_temp) {
             char t[16];
             snprintf(t, sizeof t, "%.1f°", (double)h->temp);
             label(l, cx, cy - (small ? 26 : 30), t, small ? &inter_18b : &inter_26b, heat_stale(home, h) ? C_MUTED : room_calling(r) ? C_ORANGE : C_TEXT);

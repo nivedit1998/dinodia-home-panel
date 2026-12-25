@@ -32,14 +32,36 @@ Setup (hello, Wi-Fi, password, finding the Hub, code, connected), floor plan wit
 
 | Path | What it is | Runs on |
 |---|---|---|
-| `src/model.c` | Rules: room scope, limits, offline; stand-in for the Hub | Mac and board |
+| `src/store.c` | The panel's live copy of the Home, filled from Hub messages | Mac and board |
+| `src/model.c` | Arranges that copy by floor and room; rules for taps, limits, offline | Mac and board |
 | `src/plan.c` | Floor plan | Mac and board |
 | `src/sheet.c` | Room, device and settings card | Mac and board |
 | `src/setup.c` | First-time setup (simulated) | Mac and board |
 | `src/ui.c`, `src/widgets.c` | Home, idle, shared pieces | Mac and board |
-| `src/sample_home.c` | Made-up sample home | Mac only |
+| `src/sample_home.c` | Made-up floor plan | Mac only |
+| `sim/hub.c`, `sim/data/` | Pretend Hub and its sample messages (`scripts/make_sample.py`) | Mac only |
+| `third_party/cjson/` | cJSON 1.7.18 (MIT) | Mac; the board has it in ESP-IDF |
 | `sim/`, `tests/`, `scripts/` | Window, screenshots, checks | Mac only |
 | `fonts/` | Generated from Inter (OFL) and Tabler Icons (MIT) | Mac and board |
+
+## Data
+
+Same shape as the tenant iOS app: areas, devices, controls and control states from the Hub's `dinodia.v1` messages, joined by ID. The floor plan carries area IDs only.
+
+    snapshot (everything)  ->
+    events (one change)    ->  store.c  ->  model.c  ->  screens
+    names set in the app   ->     |
+                                  +->  commands back to the Hub
+
+- A tap shows at once, marked with a dot until the device reports the value. A refused command returns to the last report.
+- Readings past `validUntil` are greyed with their age, from `lastReported` (state evidence version 2).
+- A missed or restarted event stream triggers a new snapshot. One difference: the app re-reads the snapshot after every event; the panel applies the change from the event.
+- Names use the app's `tenant-device-context` fields. `panel.boilerAutomatic` is the panel's own addition: the Hub does not send it yet.
+
+Check the messages with the real Hub's validators:
+
+    ./build/test_model /tmp/log.jsonl
+    node scripts/check_contract.cjs "../Hub OS" /tmp/log.jsonl
 
 ## First version
 
@@ -64,6 +86,6 @@ Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (SKU 32510), 1024 × 600.
 
 ## Next
 
-1. Hub connection against a local Hub OS with fake devices, plus panel setup and a limited panel credential in Hub OS.
+1. Network link (snapshot, event socket, commands) to a local Hub OS with fake devices, plus panel setup, a limited panel credential, names and `boilerAutomatic` from Hub OS.
 2. Floor plan data with walls, doors, windows and furniture (today only room rectangles are saved).
 3. Board bring-up, then a pilot at the first home.

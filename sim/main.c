@@ -2,7 +2,8 @@
  *   panel_sim [--setup] [--offline] [--idle SECONDS]     window; H drops or restores the Hub,
  *                                                        B automatic boiler, N renames a room
  * With --script, no window opens and these run in order (times in ms):
- *   --tap X,Y  --hold X,Y  --drag X1,Y1,X2,Y2  --wait MS  --hub 0|1  --auto 0|1  --rename  --shot FILE.bmp
+ *   --tap X,Y  --hold X,Y  --drag X1,Y1,X2,Y2  --wait MS  --hub 0|1  --auto 0|1  --rename  --refuse 0|1
+ *   --room AREA_ID,0|1 (chosen for this panel or not)  --shot FILE.bmp  --log FILE (messages to and from the Hub)
  *   --film DIR (every frame at 30 fps)  --stats (pixels redrawn per frame) */
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,6 +12,7 @@
 #include <SDL.h>
 #include "lvgl.h"
 #include "ui.h"
+#include "hub.h"
 
 static uint32_t frame[PANEL_W * PANEL_H];
 static uint32_t now_ms;
@@ -50,6 +52,7 @@ static int write_bmp(const char *path) {
 static void run(int ms) {
     for (int t = 0; t < ms; t += 4) {
         now_ms += 4;
+        if (hub_tick(4)) ui_hub_changed();
         struct timespec a, b;
         int before = frames;
         clock_gettime(CLOCK_MONOTONIC, &a);
@@ -69,16 +72,7 @@ static void run(int ms) {
         }
     }
 }
-/* what a new name from the Hub looks like while the panel is in use */
-static void rename_room(home_t *home) {
-    static bool renamed;
-    room_t *r = &home->floors[0].rooms[0];
-    renamed = !renamed;
-    r->name = renamed ? "Family and games room" : "Living room";
-    r->devices[0].name = renamed ? "Big light over the dining table" : "Ceiling";
-    ui_hub_changed();
-}
-static int script(int argc, char **argv, home_t *home) {
+static int script(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : "";
         int x2, y2;
@@ -92,9 +86,16 @@ static int script(int argc, char **argv, home_t *home) {
             for (int k = 1; k <= 20; k++) { px = x1 + (x2 - x1) * k / 20; py = y1 + (y2 - y1) * k / 20; run(28); }
             run(60); down = false; run(40); i++;
         } else if (!strcmp(a, "--wait")) { run(atoi(v)); i++; }
-        else if (!strcmp(a, "--hub")) { home->hub_connected = atoi(v); ui_hub_changed(); i++; }
-        else if (!strcmp(a, "--auto")) { home->boiler_automatic = atoi(v); ui_hub_changed(); i++; }
-        else if (!strcmp(a, "--rename")) rename_room(home);
+        else if (!strcmp(a, "--hub")) { hub_connect(atoi(v)); ui_hub_changed(); i++; }
+        else if (!strcmp(a, "--auto")) { hub_automatic(atoi(v)); ui_hub_changed(); i++; }
+        else if (!strcmp(a, "--rename")) { hub_rename(); ui_hub_changed(); }
+        else if (!strcmp(a, "--refuse")) { hub_say_no(atoi(v)); i++; }
+        else if (!strcmp(a, "--log")) { hub_log(v); i++; }
+        else if (!strcmp(a, "--room")) {
+            char id[80];
+            if (sscanf(v, "%79[^,],%d", id, &x2) != 2) return 2;
+            hub_room(id, x2); ui_hub_changed(); i++;
+        }
         else if (!strcmp(a, "--film")) { film = v; i++; }
         else if (!strcmp(a, "--shot")) { if (write_bmp(v)) return 1; i++; }
         else if (!strcmp(a, "--stats")) {
@@ -129,11 +130,12 @@ static void backlight(int percent) {
 
 int main(int argc, char **argv) {
     home_t *home = sample_home();
+    if (!hub_start(home, SAMPLE_DIR)) { fputs("sample data missing or damaged\n", stderr); return 1; }
     bool setup = false, scripted = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--script")) scripted = true;
         else if (!strcmp(argv[i], "--setup")) setup = true;
-        else if (!strcmp(argv[i], "--offline")) home->hub_connected = false;
+        else if (!strcmp(argv[i], "--offline")) hub_connect(false);
         else if (!strcmp(argv[i], "--idle") && i + 1 < argc) ui_set_idle_seconds(atoi(argv[i + 1]));
     }
     lv_init();
@@ -146,20 +148,24 @@ int main(int argc, char **argv) {
         lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
         lv_indev_set_read_cb(in, read_pointer);
         ui_init(home, setup, backlight);
-        return script(argc, argv, home);
+        return script(argc, argv);
     }
     lv_display_t *d = lv_sdl_window_create(PANEL_W, PANEL_H);
     lv_sdl_window_set_title(d, "Dinodia Home Panel");
     lv_sdl_mouse_create();
     SDL_AddEventWatch(key_watch, NULL);
     ui_init(home, setup, backlight);
+    now_ms = SDL_GetTicks();
     while (lv_display_get_next(NULL)) {
         time_t t = time(NULL);
         struct tm *c = localtime(&t);
         ui_set_time(c->tm_hour, c->tm_min);
-        if (toggle_hub) { toggle_hub = false; home->hub_connected = !home->hub_connected; ui_hub_changed(); }
-        if (toggle_auto) { toggle_auto = false; home->boiler_automatic = !home->boiler_automatic; ui_hub_changed(); }
-        if (rename_now) { rename_now = false; rename_room(home); }
+        if (toggle_hub) { toggle_hub = false; hub_connect(!home->hub_connected); ui_hub_changed(); }
+        if (toggle_auto) { toggle_auto = false; hub_automatic(!home->boiler_automatic); ui_hub_changed(); }
+        if (rename_now) { rename_now = false; hub_rename(); ui_hub_changed(); }
+        uint32_t now = SDL_GetTicks();
+        if (hub_tick((int)(now - now_ms))) ui_hub_changed();
+        now_ms = now;
         lv_timer_handler();
         SDL_Delay(4);
     }

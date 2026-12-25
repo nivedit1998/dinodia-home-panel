@@ -1,20 +1,15 @@
-/* Home data and rules. No LVGL here, so it can be tested on its own.
- * First version: lights, radiators and boilers. Everything maps to something the
- * Hub already exposes: on/off, brightness, colour temperature, current and target
- * temperature, and automatic boiler control. */
+/* What the screens show: the stored Hub data arranged by floor and room. No LVGL here.
+ * First version: lights, radiators and boilers; anything else the Hub sends is skipped. */
 #ifndef MODEL_H
 #define MODEL_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "store.h"
 
-#define TARGET_MIN 5.0f
-#define TARGET_MAX 30.0f
-#define TARGET_STEP 0.5f
-#define BOILER_ON 30.0f        /* what the Hub's automatic control sends */
-#define BOILER_OFF 10.0f
 #define LEVEL_MIN 1
 #define NONE (-1)              /* device has no such control */
-#define STALE_MINUTES 30       /* older readings are shown as "last" */
+#define MAX_TILES 4
+#define MAX_HEAT 3
 
 typedef struct { int x, y, w, h; } rect_t;
 typedef struct { int x, y; } point_t;
@@ -25,30 +20,38 @@ typedef struct { shape_kind_t kind; int a, b, c, d; } shape_t;
 typedef enum { DEVICE_LIGHT, DEVICE_LAMP } device_kind_t;
 typedef struct {
     const char *name; device_kind_t kind;
+    bool known;                /* the device has reported on or off */
     bool on;
+    int age;                   /* minutes since that report, if it is no longer current; else 0 */
     int level;                 /* brightness; NONE if not adjustable */
     int warmth;                /* 0 cool to 100 warm; NONE if fixed */
     bool offline;              /* the Hub cannot reach the device */
-    int pending_ms;            /* sent, not yet confirmed by the Hub */
+    bool pending;              /* sent, not yet confirmed by the Hub */
+    int source;                /* index in the store */
 } device_t;
 
 typedef enum { HEAT_RADIATOR, HEAT_BOILER } heat_kind_t;
 typedef struct {
     const char *name; heat_kind_t kind;
-    float temp, target;
+    bool has_temp, has_target;
+    float temp, target, min, max, step;
+    bool fresh;                /* the temperature reading is current */
     int reading_age;           /* minutes */
-    bool offline;
-    int pending_ms;
+    int demand;                /* reported by the device: 1 heating, 0 idle; NONE if it does not say */
+    bool offline, pending;
+    int source;
 } heat_t;
 
 typedef struct {
-    const char *name;
-    bool shown;                /* chosen for this panel in Hub OS */
+    const char *area_id;       /* the floor plan and the Hub agree on this, not on names */
     rect_t area[2]; int areas;
     point_t outline[8]; int points;
     point_t label;
-    device_t devices[4]; int device_count;
-    heat_t heat[3]; int heat_count;   /* radiators and boilers */
+    /* filled from the store */
+    const char *name;
+    bool shown;                /* the Hub gives this panel the room */
+    device_t devices[MAX_TILES]; int device_count;
+    heat_t heat[MAX_HEAT]; int heat_count;
 } room_t;
 
 typedef struct {
@@ -65,14 +68,22 @@ typedef struct {
     floor_t *floors; int floor_count;
     bool hub_connected;
     bool boiler_automatic;     /* the Hub runs the boiler from radiator demand */
+    uint32_t layout;           /* changes when rooms or devices come or go */
+    store_t store;
 } home_t;
 
 home_t *sample_home(void);
 
+/* Messages from the Hub. True if the screens need redrawing. */
+bool home_snapshot(home_t *home, const char *json);
+bool home_event(home_t *home, const char *json);
+bool home_names(home_t *home, const char *json);
+bool home_tick(home_t *home, int ms);
+
 bool room_light_on(const room_t *room);
 int  room_light_level(const room_t *room);           /* 0 to 100, brightest light */
 const heat_t *room_heat(const room_t *room);         /* whose reading stands for the room; NULL if none */
-bool heat_calling(const heat_t *heat);               /* set above the reading */
+bool heat_calling(const heat_t *heat);               /* asking for heat */
 bool heat_stale(const home_t *home, const heat_t *heat);
 bool heat_locked(const home_t *home, const heat_t *heat); /* boiler under automatic control */
 bool room_calling(const room_t *room);               /* a radiator is asking for heat */
@@ -84,6 +95,4 @@ bool set_level(home_t *home, room_t *room, int device, int level);
 bool set_warmth(home_t *home, room_t *room, int device, int warmth);
 bool set_target(home_t *home, room_t *room, int heat, float target);
 
-/* Stand-in for the Hub: confirms commands and runs an automatic boiler. True if anything changed. */
-bool model_tick(home_t *home, int ms);
 #endif

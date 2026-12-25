@@ -71,6 +71,7 @@ void sheet_room(room_t *room);
 void sheet_settings(void);
 void sheet_close(void);
 void sheet_sync(void);
+void sheet_rebuild(void);                      /* rooms or devices came or went */
 
 /* setup.c */
 void setup_start(lv_obj_t *parent, home_t *home, void (*done)(void));
