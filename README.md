@@ -80,7 +80,7 @@ Same shape as the tenant iOS app: areas, devices, controls and control states fr
 Check the messages with the real Hub's validators:
 
     ./build/test_model /tmp/log.jsonl
-    node scripts/check_contract.cjs "../Hub OS" /tmp/log.jsonl
+    node scripts/check_contract.cjs "../Hub OS/Prod" /tmp/log.jsonl
 
 ## Devices
 

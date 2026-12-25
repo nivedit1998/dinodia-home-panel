@@ -1,5 +1,5 @@
 // Checks a message log (panel_sim --script --log FILE ...) with the real Hub's own validators.
-// Usage: node check_contract.cjs "path/to/Hub OS" FILE
+// Usage: node check_contract.cjs "path/to/Hub OS/Prod" FILE
 const [, , hub, file] = process.argv;
 const V = require(require('node:path').resolve(hub, 'src/contracts/dinodiaV1.js'));
 const lines = require('node:fs').readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
