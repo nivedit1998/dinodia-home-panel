@@ -105,6 +105,31 @@ static uint32_t color_at(const floor_t *f, int x, int y) {
     return 0x1C1C1E;
 }
 
+#define NAME_MAX_BYTES 200
+/* room for a centred name inside the part of the room it sits in */
+static int room_width(const room_t *r) {
+    for (int a = 0; a < r->areas; a++) {
+        rect_t q = r->area[a];
+        int left = r->label.x - q.x, right = q.x + q.w - r->label.x;
+        if (left > 0 && right > 0 && r->label.y >= q.y && r->label.y < q.y + q.h)
+            return (int)((left < right ? left : right) * 2 * scale) - 12;
+    }
+    return 100;
+}
+/* names come from the Hub and may be long: shorten without splitting a character */
+static void fit(char *out, const char *name, const lv_font_t *font, int width) {
+    size_t n = strlen(name);
+    if (n > NAME_MAX_BYTES - 4) n = NAME_MAX_BYTES - 4;
+    bool cut = n < strlen(name);
+    for (;;) {
+        while (n && ((unsigned char)name[n] & 0xC0) == 0x80) n--;
+        memcpy(out, name, n);
+        strcpy(out + n, cut ? "..." : "");
+        if (!n || lv_text_get_width(out, (uint32_t)strlen(out), font, 0) <= width) return;
+        n--; cut = true;
+    }
+}
+
 static void draw(lv_event_t *e) {
     lv_layer_t *l = lv_event_get_layer(e);
     const floor_t *f = cur();
@@ -150,14 +175,19 @@ static void draw(lv_event_t *e) {
         const room_t *r = &f->rooms[i];
         if (!r->shown) continue;
         int cx = sx(r->label.x), cy = sy(r->label.y) - 6;
-        bool stale = room_stale(home, r);
-        if (r->heating) {
+        const heat_t *h = room_heat(r);
+        if (h) {
             char t[16];
-            snprintf(t, sizeof t, "%.1f°", (double)r->temp);
-            label(l, cx, cy - (small ? 26 : 30), t, small ? &inter_18b : &inter_26b, stale ? C_MUTED : room_calling(r) ? C_ORANGE : C_TEXT);
+            snprintf(t, sizeof t, "%.1f°", (double)h->temp);
+            label(l, cx, cy - (small ? 26 : 30), t, small ? &inter_18b : &inter_26b, heat_stale(home, h) ? C_MUTED : room_calling(r) ? C_ORANGE : C_TEXT);
         } else cy -= 14;
-        label(l, cx, cy + (small ? -4 : 2), r->name, small ? &inter_15 : &inter_18, 0xC7C7CC);
-        if (room_light_on(r)) label(l, cx, cy + (small ? 14 : 26), I_BULB_ON, &icons_22, home->hub_connected ? C_YELLOW : C_MUTED);
+        char name[NAME_MAX_BYTES];
+        fit(name, r->name, small ? &inter_15 : &inter_18, room_width(r));
+        label(l, cx, cy + (small ? -4 : 2), name, small ? &inter_15 : &inter_18, 0xC7C7CC);
+        bool bulb = room_light_on(r), flame = room_boiler_on(r);
+        int iy = cy + (small ? 14 : 26);
+        if (bulb) label(l, cx - (flame ? 14 : 0), iy, I_BULB_ON, &icons_22, home->hub_connected ? C_YELLOW : C_MUTED);
+        if (flame) label(l, cx + (bulb ? 14 : 0), iy, I_FLAME, &icons_22, home->hub_connected ? C_ORANGE : C_MUTED);
     }
     if (highlighted >= 0 && highlighted < f->room_count && glow) {
         const room_t *r = &f->rooms[highlighted];

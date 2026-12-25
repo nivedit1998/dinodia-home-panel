@@ -1,7 +1,8 @@
 /* Mac simulator.
- *   panel_sim [--setup] [--offline] [--idle SECONDS]     window; H drops or restores the Hub
+ *   panel_sim [--setup] [--offline] [--idle SECONDS]     window; H drops or restores the Hub,
+ *                                                        B automatic boiler, N renames a room
  * With --script, no window opens and these run in order (times in ms):
- *   --tap X,Y  --hold X,Y  --drag X1,Y1,X2,Y2  --wait MS  --hub 0|1  --shot FILE.bmp
+ *   --tap X,Y  --hold X,Y  --drag X1,Y1,X2,Y2  --wait MS  --hub 0|1  --auto 0|1  --rename  --shot FILE.bmp
  *   --film DIR (every frame at 30 fps)  --stats (pixels redrawn per frame) */
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +15,7 @@
 static uint32_t frame[PANEL_W * PANEL_H];
 static uint32_t now_ms;
 static int px, py; static bool down;
-static volatile bool toggle_hub;
+static volatile bool toggle_hub, toggle_auto, rename_now;
 static const char *film; static int film_n, film_ms;
 static long frame_px, worst_px, total_px; static int frames;
 static double worst_ms, total_ms;
@@ -68,6 +69,15 @@ static void run(int ms) {
         }
     }
 }
+/* what a new name from the Hub looks like while the panel is in use */
+static void rename_room(home_t *home) {
+    static bool renamed;
+    room_t *r = &home->floors[0].rooms[0];
+    renamed = !renamed;
+    r->name = renamed ? "Family and games room" : "Living room";
+    r->devices[0].name = renamed ? "Big light over the dining table" : "Ceiling";
+    ui_hub_changed();
+}
 static int script(int argc, char **argv, home_t *home) {
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : "";
@@ -83,6 +93,8 @@ static int script(int argc, char **argv, home_t *home) {
             run(60); down = false; run(40); i++;
         } else if (!strcmp(a, "--wait")) { run(atoi(v)); i++; }
         else if (!strcmp(a, "--hub")) { home->hub_connected = atoi(v); ui_hub_changed(); i++; }
+        else if (!strcmp(a, "--auto")) { home->boiler_automatic = atoi(v); ui_hub_changed(); i++; }
+        else if (!strcmp(a, "--rename")) rename_room(home);
         else if (!strcmp(a, "--film")) { film = v; i++; }
         else if (!strcmp(a, "--shot")) { if (write_bmp(v)) return 1; i++; }
         else if (!strcmp(a, "--stats")) {
@@ -96,7 +108,10 @@ static int script(int argc, char **argv, home_t *home) {
 }
 static int key_watch(void *u, SDL_Event *e) {
     (void)u;
-    if (e->type == SDL_KEYDOWN && e->key.keysym.sym == SDLK_h) toggle_hub = true;
+    if (e->type != SDL_KEYDOWN) return 0;
+    if (e->key.keysym.sym == SDLK_h) toggle_hub = true;
+    if (e->key.keysym.sym == SDLK_b) toggle_auto = true;
+    if (e->key.keysym.sym == SDLK_n) rename_now = true;
     return 0;
 }
 /* The Mac has no panel backlight, so darken the picture instead. */
@@ -143,6 +158,8 @@ int main(int argc, char **argv) {
         struct tm *c = localtime(&t);
         ui_set_time(c->tm_hour, c->tm_min);
         if (toggle_hub) { toggle_hub = false; home->hub_connected = !home->hub_connected; ui_hub_changed(); }
+        if (toggle_auto) { toggle_auto = false; home->boiler_automatic = !home->boiler_automatic; ui_hub_changed(); }
+        if (rename_now) { rename_now = false; rename_room(home); }
         lv_timer_handler();
         SDL_Delay(4);
     }

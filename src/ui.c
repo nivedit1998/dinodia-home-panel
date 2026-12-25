@@ -50,7 +50,8 @@ static void idle_text(void) {
     for (int f = 0; f < home->floor_count; f++)
         for (int r = 0; r < home->floors[f].room_count; r++) {
             const room_t *q = &home->floors[f].rooms[r];
-            if (q->shown && q->heating && !room_stale(home, q)) { sum += q->temp; n++; }
+            const heat_t *h = q->shown ? room_heat(q) : NULL;
+            if (h && h->kind == HEAT_RADIATOR && !heat_stale(home, h)) { sum += h->temp; n++; }
         }
     char t[32] = "";
     if (n) snprintf(t, sizeof t, "%.1f° inside", (double)(sum / n));

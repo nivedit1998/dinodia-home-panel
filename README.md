@@ -15,11 +15,11 @@ A 7-inch wall panel for a Dinodia home. It shows the floor plan; tap a room to c
     ./run.sh --setup    # first-time setup
     ./run.sh --idle 5   # idle clock after 5 seconds (normally 60)
 
-Tap a room, tap a tile to switch it, tap its arrow or press and hold for the full control. Press **H** to simulate losing the Hub. The first build downloads LVGL 9.2.2.
+Tap a room, tap a tile to switch it, tap its arrow or press and hold for the full control. Keys: **H** drops the Hub, **B** switches automatic boiler control, **N** renames a room. The first build downloads LVGL 9.2.2.
 
 ## Screens
 
-Setup (hello, Wi-Fi, password, finding the Hub, code, connected), floor plan with floor switcher, room, light, blinds, panel settings, Hub not reachable, idle clock.
+Setup (hello, Wi-Fi, password, finding the Hub, code, connected), floor plan with floor switcher, room (radiators, boiler, lights), light, panel settings, Hub not reachable, idle clock.
 
 ## Check it
 
@@ -40,6 +40,12 @@ Setup (hello, Wi-Fi, password, finding the Hub, code, connected), floor plan wit
 | `src/sample_home.c` | Made-up sample home | Mac only |
 | `sim/`, `tests/`, `scripts/` | Window, screenshots, checks | Mac only |
 | `fonts/` | Generated from Inter (OFL) and Tabler Icons (MIT) | Mac and board |
+
+## First version
+
+Lights, radiators and boilers only. Under automatic boiler control the Hub sets the boiler from radiator demand and undoes manual changes, so the panel shows it On or Off and locks it.
+
+Room and device names come from the Hub, which already receives them from the Platform (`overrideName`, then `customerLabel`, then the original name). The panel has no account login. Bundled letters are basic Latin only; accented names need a larger font set before real homes.
 
 ## Motion
 

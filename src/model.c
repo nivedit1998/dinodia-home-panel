@@ -1,6 +1,5 @@
 #include "model.h"
 #define CONFIRM_MS 450
-#define BLIND_MS_PER_PERCENT 60
 
 bool room_light_on(const room_t *room) { return room_light_level(room) > 0; }
 
@@ -8,15 +7,26 @@ int room_light_level(const room_t *room) {
     int best = 0;
     for (int i = 0; i < room->device_count; i++) {
         const device_t *d = &room->devices[i];
-        if (d->kind > DEVICE_LAMP || !d->on || d->offline) continue;
+        if (!d->on || d->offline) continue;
         int level = d->level == NONE ? 100 : d->level;
         if (level > best) best = level;
     }
     return best;
 }
 
-bool room_calling(const room_t *room) { return room->heating && room->target > room->temp + 0.2f; }
-bool room_stale(const home_t *home, const room_t *room) { return !home->hub_connected || room->reading_age > STALE_MINUTES; }
+const heat_t *room_heat(const room_t *room) {
+    for (int i = 0; i < room->heat_count; i++) if (room->heat[i].kind == HEAT_RADIATOR) return &room->heat[i];
+    return room->heat_count ? &room->heat[0] : 0;
+}
+bool heat_calling(const heat_t *h) { return !h->offline && h->target > h->temp + 0.2f; }
+bool heat_stale(const home_t *home, const heat_t *h) { return !home->hub_connected || h->offline || h->reading_age > STALE_MINUTES; }
+bool heat_locked(const home_t *home, const heat_t *h) { return h->kind == HEAT_BOILER && home->boiler_automatic; }
+static bool any_calling(const room_t *room, heat_kind_t kind) {
+    for (int i = 0; i < room->heat_count; i++) if (room->heat[i].kind == kind && heat_calling(&room->heat[i])) return true;
+    return false;
+}
+bool room_calling(const room_t *room) { return any_calling(room, HEAT_RADIATOR); }
+bool room_boiler_on(const room_t *room) { return any_calling(room, HEAT_BOILER); }
 
 int room_at(const floor_t *floor, int x, int y) {
     for (int i = 0; i < floor->room_count; i++) {
@@ -39,15 +49,14 @@ static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; 
 
 bool set_power(home_t *home, room_t *room, int i, bool on) {
     device_t *d = allowed(home, room, i);
-    if (!d || d->kind == DEVICE_BLIND) return false;
+    if (!d) return false;
     d->on = on; d->pending_ms = CONFIRM_MS;
     return true;
 }
 bool set_level(home_t *home, room_t *room, int i, int level) {
     device_t *d = allowed(home, room, i);
     if (!d || d->level == NONE) return false;
-    if (d->kind == DEVICE_BLIND) { d->goal = clamp(level, 0, 100); d->moving = d->goal != d->level; }
-    else { d->level = clamp(level, LEVEL_MIN, 100); d->on = true; }
+    d->level = clamp(level, LEVEL_MIN, 100); d->on = true;
     d->pending_ms = CONFIRM_MS;
     return true;
 }
@@ -57,39 +66,37 @@ bool set_warmth(home_t *home, room_t *room, int i, int warmth) {
     d->warmth = clamp(warmth, 0, 100); d->on = true; d->pending_ms = CONFIRM_MS;
     return true;
 }
-bool stop_blind(home_t *home, room_t *room, int i) {
-    device_t *d = allowed(home, room, i);
-    if (!d || d->kind != DEVICE_BLIND) return false;
-    d->goal = d->level; d->moving = false; d->pending_ms = CONFIRM_MS;
-    return true;
-}
-bool set_target(home_t *home, room_t *room, float target) {
-    if (!home->hub_connected || !room->shown || !room->heating) return false;
-    if (target < TARGET_MIN || target > TARGET_MAX) return false;
-    room->target = target; room->pending_ms = CONFIRM_MS;
+/* Manual boiler changes are refused under automatic control: the Hub would undo them. */
+bool set_target(home_t *home, room_t *room, int i, float target) {
+    if (!home->hub_connected || !room->shown || i < 0 || i >= room->heat_count) return false;
+    heat_t *h = &room->heat[i];
+    if (h->offline || heat_locked(home, h) || target < TARGET_MIN || target > TARGET_MAX) return false;
+    h->target = target; h->pending_ms = CONFIRM_MS;
     return true;
 }
 
+static bool confirmed(int *pending, int ms) {
+    if (*pending <= 0 || (*pending -= ms) > 0) return false;
+    *pending = 0;
+    return true;
+}
 bool model_tick(home_t *home, int ms) {
-    static int travel;
-    bool changed = false;
+    bool changed = false, demand = false;
     if (!home->hub_connected) return false;
-    travel += ms;
-    int steps = travel / BLIND_MS_PER_PERCENT;
-    travel %= BLIND_MS_PER_PERCENT;
     for (int f = 0; f < home->floor_count; f++)
         for (int r = 0; r < home->floors[f].room_count; r++) {
             room_t *room = &home->floors[f].rooms[r];
-            if (room->pending_ms > 0 && (room->pending_ms -= ms) <= 0) { room->pending_ms = 0; changed = true; }
-            for (int i = 0; i < room->device_count; i++) {
-                device_t *d = &room->devices[i];
-                if (d->pending_ms > 0 && (d->pending_ms -= ms) <= 0) { d->pending_ms = 0; changed = true; }
-                if (!d->moving || !steps) continue;
-                int left = d->goal - d->level;
-                d->level += clamp(left, -steps, steps);
-                d->moving = d->level != d->goal;
-                changed = true;
-            }
+            demand |= room_calling(room);
+            for (int i = 0; i < room->device_count; i++) changed |= confirmed(&room->devices[i].pending_ms, ms);
+            for (int i = 0; i < room->heat_count; i++) changed |= confirmed(&room->heat[i].pending_ms, ms);
         }
+    if (!home->boiler_automatic) return changed;
+    for (int f = 0; f < home->floor_count; f++)
+        for (int r = 0; r < home->floors[f].room_count; r++)
+            for (int i = 0; i < home->floors[f].rooms[r].heat_count; i++) {
+                heat_t *h = &home->floors[f].rooms[r].heat[i];
+                float want = demand ? BOILER_ON : BOILER_OFF;
+                if (h->kind == HEAT_BOILER && !h->offline && h->target != want) { h->target = want; changed = true; }
+            }
     return changed;
 }

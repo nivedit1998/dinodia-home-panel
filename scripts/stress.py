@@ -13,7 +13,9 @@ def run(seed):
         elif k < .70: a += ["--hold", spot()]
         elif k < .82: a += ["--drag", spot() + "," + spot()]
         elif k < .87: a += ["--hub", str(r.randrange(2))]
-        elif k < .875: a += ["--wait", "61000"]
+        elif k < .90: a += ["--auto", str(r.randrange(2))]
+        elif k < .92: a += ["--rename"]
+        elif k < .925: a += ["--wait", "61000"]
         else: a += ["--wait", str(r.randrange(10, 500))]
     p = subprocess.run(a, capture_output=True, text=True, timeout=120)
     return seed, p.returncode, "\n".join(l for l in p.stderr.splitlines() if "ERROR" in l or l.strip().startswith("#"))[:1800]
