@@ -21,7 +21,16 @@ static lv_obj_t *sheet, *list, *detail;
 /* room page */
 static lv_obj_t *title, *tab[3];
 static lv_obj_t *dial, *dial_target, *dial_now, *dial_flame, *dial_step[2];
-static struct { lv_obj_t *box, *ring, *icon, *name, *state, *more, *dot; } tile[MAX_TILES];
+/* Each tile looks after itself: it remembers what it shows and redraws only when that changes. */
+typedef struct {
+    lv_obj_t *box, *ring, *icon, *name, *state, *more, *busy;
+    uint32_t seen;
+    int lit, x;                 /* lit 0 to 100: fades between off and on */
+    bool on, failed;
+} tile_t;
+static tile_t tile[MAX_TILES];
+static lv_obj_t *dial_busy, *detail_busy, *settings_value[4], *plan_key, *plan_busy;
+static int dial_to;             /* where the dial is heading; NONE before its first reading */
 /* one card per control on the page for devices that are not dimmable lights */
 static struct { lv_obj_t *value, *key, *option[MAX_OPTIONS]; } row[SLOTS];
 /* detail page */
@@ -50,6 +59,7 @@ static void ago(int minutes, char *out, size_t n) {
 }
 static void state_of(const device_t *d, char *out, size_t n) {
     if (d->offline) { snprintf(out, n, "No response"); return; }
+    if (d->failed) { snprintf(out, n, "Didn't work"); return; }
     if (!d->known && d->has_power) { snprintf(out, n, "Unknown"); return; }
     int used = !d->has_power ? snprintf(out, n, "%s", d->info) : !d->on ? snprintf(out, n, "Off") : d->level != NONE ? snprintf(out, n, "%d%%", d->level) : snprintf(out, n, "On");
     if (d->age && used > 0 && (size_t)used < n) ago(d->age, out + used, n - (size_t)used);
@@ -59,8 +69,6 @@ static void one_line(lv_obj_t *l, int width) {
     lv_obj_set_height(l, lv_font_get_line_height(lv_obj_get_style_text_font(l, 0)));
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
 }
-static void show(lv_obj_t *o, bool on) { if (on) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN); }
-static void put(lv_obj_t *l, const char *s) { if (strcmp(lv_label_get_text(l), s)) lv_label_set_text(l, s); }
 /* Names can be changed in the app at any time. A shortened label edits its own text,
  * so compare by checksum of the full name instead. */
 static void put_name(lv_obj_t *l, const char *s) {
@@ -70,9 +78,54 @@ static void put_name(lv_obj_t *l, const char *s) {
     lv_obj_set_user_data(l, (void *)sum);
     lv_label_set_text(l, s);
 }
-static void tint(lv_obj_t *l, uint32_t c) { lv_obj_set_style_text_color(l, lv_color_hex(c), 0); }
-static void paint(lv_obj_t *o, uint32_t c) { lv_obj_set_style_bg_color(o, lv_color_hex(c), 0); }
 
+/* ---- tiles ---- */
+static void tile_colours(const tile_t *t) {
+    int p = t->lit;
+    w_paint(t->box, mix(C_RAISED, 0xF2F2F7, p));
+    w_paint(t->ring, mix(C_KEY, 0xFFB340, p));
+    w_tint(t->icon, mix(C_MUTED, C_TEXT, p));
+    w_tint(t->name, mix(C_TEXT, 0x000000, p));
+    const device_t *d = &room->devices[t - tile];
+    w_tint(t->state, d->failed || d->offline ? mix(0xFF8A80, 0xC4271B, p) : mix(C_MUTED, 0x6C6C70, p));
+    if (t->more) w_tint(lv_obj_get_child(t->more, 0), mix(C_MUTED, 0x8E8E93, p));
+}
+static void ax_lit(void *o, int32_t v) { tile_t *t = o; t->lit = v; tile_colours(t); }
+static void ax_shake(void *o, int32_t v) {
+    tile_t *t = o;
+    lv_obj_set_x(t->box, t->x + lv_trigo_sin((int16_t)(v * 1080 / 1000 % 360)) * 7 * (1000 - v) / 1000 / 32768);
+}
+static uint32_t look(const device_t *d, bool on, const char *state) {
+    uint32_t h = 2166136261u;
+    for (const char *c = d->name; *c; c++) h = (h ^ (unsigned char)*c) * 16777619u;
+    for (const char *c = state; *c; c++) h = (h ^ (unsigned char)*c) * 16777619u;
+    int bits = on | d->pending << 1 | d->failed << 2 | d->offline << 3 | home->hub_connected << 4 | (int)d->kind << 5 | d->has_power << 9;
+    return (h ^ (uint32_t)bits) * 16777619u | 1;
+}
+static void tile_sync(int i) {
+    tile_t *t = &tile[i];
+    const device_t *d = &room->devices[i];
+    bool on = d->on && usable(d), first = !t->seen;
+    char s[32];
+    state_of(d, s, sizeof s);
+    uint32_t now = look(d, on, s);
+    if (now == t->seen) return;
+    t->seen = now;
+    w_put(t->icon, icon_of(d));
+    put_name(t->name, d->name);
+    w_put(t->state, s);
+    if (first) { t->on = on; t->lit = on ? 100 : 0; }
+    else if (on != t->on) { t->on = on; w_anim(t, ax_lit, t->lit, on ? 100 : 0, 220, 0, NULL); }
+    tile_colours(t);
+    if (d->failed && !t->failed && !first) w_anim(t, ax_shake, 0, 1000, 420, 0, NULL);
+    t->failed = d->failed;
+    /* a reading stays readable when a boiler is automatic; only its switch is refused */
+    w_enable(t->box, usable(d) || (!d->offline && !d->has_power));
+    brand_busy(&t->busy, t->box, 50, 32, 30, d->pending);
+}
+
+/* ---- heating dial ---- */
+static uint32_t heat_color(int percent) { return percent < 50 ? mix(0x5AA9FF, 0xFFB340, percent * 2) : mix(0xFFB340, 0xFF5A1F, percent * 2 - 100); }
 static void show_target(float target) {
     const heat_t *h = &room->heat[heat];
     heat_t asked = *h;
@@ -82,25 +135,43 @@ static void show_target(float target) {
     if (heat_locked(home, h)) snprintf(t, sizeof t, calling ? "On" : "Off");
     else if (!h->has_target && target == h->target) snprintf(t, sizeof t, "--");
     else snprintf(t, sizeof t, "%.1f°", (double)target);
-    put(dial_target, t);
-    lv_obj_set_style_arc_color(dial, lv_color_hex(calling ? C_ORANGE : C_LINE + 0x202020), LV_PART_INDICATOR);
-    show(dial_flame, calling && home->hub_connected);
+    w_put(dial_target, t);
+    int place = (int)((target - h->min) * 100 / (h->max - h->min));
+    lv_color_t c = lv_color_hex(heat_locked(home, h) && !calling ? 0x68686A : heat_color(place));
+    if (!lv_color_eq(lv_obj_get_style_arc_color(dial, LV_PART_INDICATOR), c)) lv_obj_set_style_arc_color(dial, c, LV_PART_INDICATOR);
+    w_show(dial_flame, calling && home->hub_connected && !h->pending);
 }
 
+/* the dial glides to a new target, whoever changed it */
+static void ax_dial(void *o, int32_t v) {
+    const heat_t *h = &room->heat[heat];
+    bool was = syncing;
+    syncing = true;
+    lv_arc_set_value(o, v);
+    syncing = was;
+    show_target(v == dial_to ? h->target : h->min + (float)v * h->step);
+}
 static void rows_sync(const device_t *d);
+static void settings_sync(void);
 void sheet_sync(void) {
-    if (!open || !room || syncing) return;
+    if (!open || syncing) return;
+    if (!room) { settings_sync(); return; }
     syncing = true;
     put_name(title, room->name);
     if (dial) {
         const heat_t *h = &room->heat[heat];
         bool locked = heat_locked(home, h), usable_heat = home->hub_connected && !h->offline && !locked;
         if (!lv_obj_has_state(dial, LV_STATE_PRESSED)) {
-            lv_arc_set_value(dial, (int)((h->target - h->min) / h->step + 0.5f));
-            show_target(h->target);
+            int to = (int)((h->target - h->min) / h->step + 0.5f), from = lv_arc_get_value(dial);
+            if (to != dial_to) {
+                bool first = dial_to == NONE;
+                dial_to = to;
+                w_anim(dial, ax_dial, from, to, first ? 520 : 200, first ? 120 : 0, NULL);
+            } else if (!lv_anim_get(dial, ax_dial)) { lv_arc_set_value(dial, to); show_target(h->target); }
         }
         char t[40];
         if (h->offline) snprintf(t, sizeof t, "No response");
+        else if (h->failed) snprintf(t, sizeof t, "Didn't work");
         else if (locked && home->hub_connected) snprintf(t, sizeof t, "Automatic");
         else if (!h->has_temp) snprintf(t, sizeof t, "No reading");
         else if (!home->hub_connected) snprintf(t, sizeof t, "Last %.1f°", (double)h->temp);
@@ -109,34 +180,20 @@ void sheet_sync(void) {
             ago(h->reading_age, t + used, sizeof t - (size_t)used);
         }
         else snprintf(t, sizeof t, "Now %.1f°", (double)h->temp);
-        put(dial_now, t);
+        w_put(dial_now, t);
+        w_tint(dial_now, h->failed || h->offline ? 0xFF8A80 : C_MUTED);
+        brand_busy(&dial_busy, lv_obj_get_parent(dial), 24, (W - 2 * PAD) / 2, 182, h->pending);
         w_enable(dial, usable_heat);
-        show(dial_step[0], !locked); show(dial_step[1], !locked);
+        w_show(dial_step[0], !locked); w_show(dial_step[1], !locked);
         w_enable(dial_step[0], usable_heat && h->target > h->min);
         w_enable(dial_step[1], usable_heat && h->target < h->max);
         for (int i = 0; i < room->heat_count && tab[i]; i++) {
             put_name(lv_obj_get_child(tab[i], 0), room->heat[i].name);
-            paint(tab[i], i == heat ? C_KEY : C_RAISED);
+            w_paint(tab[i], i == heat ? C_KEY : C_RAISED);
         }
     }
-    for (int i = 0; i < room->device_count && tile[i].box; i++) {
-        const device_t *d = &room->devices[i];
-        bool on = d->on && usable(d);
-        char t[32];
-        state_of(d, t, sizeof t);
-        paint(tile[i].box, on ? 0xF2F2F7 : C_RAISED);
-        paint(tile[i].ring, on ? 0xFFB340 : C_KEY);
-        put(tile[i].icon, icon_of(d));
-        tint(tile[i].icon, on ? C_TEXT : C_MUTED);
-        tint(tile[i].name, on ? 0x000000 : C_TEXT);
-        put_name(tile[i].name, d->name);
-        put(tile[i].state, t);
-        tint(tile[i].state, on ? 0x6C6C70 : d->offline ? 0xFF8A80 : C_MUTED);
-        if (tile[i].more) tint(lv_obj_get_child(tile[i].more, 0), on ? 0x8E8E93 : C_MUTED);
-        /* a reading stays readable when a boiler is automatic; only its switch is refused */
-        w_enable(tile[i].box, usable(d) || (!d->offline && !d->has_power));
-        show(tile[i].dot, d->pending);
-    }
+    for (int i = 0; i < room->device_count && tile[i].box; i++) tile_sync(i);
+    if (detail && device >= 0) brand_busy(&detail_busy, detail, 24, W - 34, 36, room->devices[device].pending);
     if (detail && device >= 0 && !big_slider) rows_sync(&room->devices[device]);
     if (detail && device >= 0 && big_slider) {
         const device_t *d = &room->devices[device];
@@ -144,18 +201,22 @@ void sheet_sync(void) {
         state_of(d, t, sizeof t);
         put_name(big_name, d->name);
         if (!lv_obj_has_state(big_slider, LV_STATE_PRESSED)) {
-            put(big_text, t);
-            lv_slider_set_value(big_slider, d->on ? d->level : 0, LV_ANIM_OFF);
+            w_put(big_text, t);
+            lv_slider_set_value(big_slider, d->on ? d->level : 0, LV_ANIM_ON);
         }
+        w_tint(big_text, d->failed ? 0xFF8A80 : C_TEXT);
+        lv_color_t fill = lv_color_hex(d->warmth == NONE ? 0xF2F2F7 : mix(0xEAF1FF, 0xFFBE6B, d->warmth));   /* the light's own warmth */
+        if (!lv_color_eq(lv_obj_get_style_bg_color(big_slider, LV_PART_INDICATOR), fill)) lv_obj_set_style_bg_color(big_slider, fill, LV_PART_INDICATOR);
         w_enable(big_slider, usable(d));
         for (int i = 0; i < 4; i++) {
             if (!big_extra[i]) continue;
             w_enable(big_extra[i], usable(d));
             int step = d->warmth >= 84 ? 3 : d->warmth >= 50 ? 2 : d->warmth >= 17 ? 1 : 0;
-            lv_obj_set_style_border_width(big_extra[i], i == step && d->on ? 3 : 0, 0);
+            int edge = i == step && d->on ? 3 : 0;
+            if (lv_obj_get_style_border_width(big_extra[i], 0) != edge) lv_obj_set_style_border_width(big_extra[i], edge, 0);
         }
         w_enable(big_power, usable(d));
-        paint(big_power, d->on ? 0xFFB340 : C_KEY);
+        w_paint(big_power, d->on ? 0xFFB340 : C_KEY);
     }
     syncing = false;
 }
@@ -168,7 +229,7 @@ static void on_big(lv_event_t *e) {
     if (lv_event_get_code(e) == LV_EVENT_VALUE_CHANGED) {      /* preview while dragging */
         char t[24];
         snprintf(t, sizeof t, "%d%%", v);
-        put(big_text, v == 0 ? "Off" : t);
+        w_put(big_text, v == 0 ? "Off" : t);
         return;
     }
     if (v == 0) set_power(home, room, device, false);   /* one command on release */
@@ -187,15 +248,16 @@ static void rows_sync(const device_t *d) {
         char t[40];
         if (c->secure) { control_text(c, t, sizeof t - 16); strcat(t, " · use app"); }
         else control_text(c, t, sizeof t);
-        put(row[i].value, c->kind == VAL_ACTION ? "" : t);
+        w_put(row[i].value, c->failed_ms > 0 ? "Didn't work" : c->kind == VAL_ACTION ? "" : t);
+        w_tint(row[i].value, c->failed_ms > 0 ? 0xFF8A80 : C_MUTED);
         if (!row[i].key && !row[i].option[0]) continue;
         double v = control_value(c);
         if (c->kind == VAL_NUMBER) {
-            if (!lv_obj_has_state(row[i].key, LV_STATE_PRESSED)) lv_slider_set_value(row[i].key, (int)((v - c->min) / c->step + 0.5), LV_ANIM_OFF);
-        } else if (c->kind == VAL_BOOL) paint(row[i].key, v && (c->known || c->waiting) ? 0xFFB340 : C_KEY);
+            if (!lv_obj_has_state(row[i].key, LV_STATE_PRESSED)) lv_slider_set_value(row[i].key, (int)((v - c->min) / c->step + 0.5), LV_ANIM_ON);
+        } else if (c->kind == VAL_BOOL) w_paint(row[i].key, v && (c->known || c->waiting) ? 0xFFB340 : C_KEY);
         if (row[i].key) w_enable(row[i].key, can);
         for (int k = 0; k < c->option_count && row[i].option[k]; k++) {
-            paint(row[i].option[k], (c->known || c->waiting) && (int)v == k ? C_BLUE : C_KEY);
+            w_paint(row[i].option[k], (c->known || c->waiting) && (int)v == k ? C_BLUE : C_KEY);
             w_enable(row[i].option[k], can);
         }
     }
@@ -235,6 +297,7 @@ static void rows_build(const device_t *d) {
             lv_obj_t *s = row[i].key = lv_slider_create(card);
             lv_obj_remove_style_all(s);
             lv_obj_set_size(s, inner, 40);
+            lv_obj_set_style_anim_duration(s, 200, 0);
             lv_obj_set_pos(s, 16, 52);
             lv_slider_set_range(s, 0, (int)((c->max - c->min) / c->step + 0.5));
             for (int part = 0; part < 2; part++) {
@@ -266,7 +329,7 @@ static void on_back(lv_event_t *e) {
     (void)e;
     if (!detail) return;
     lv_obj_t *old = detail;
-    detail = NULL; device = -1;
+    detail = detail_busy = NULL; device = -1;
     w_anim(old, ax_x, 0, W, MS_MOVE - 40, 0, w_delete_done);
     lv_obj_remove_flag(list, LV_OBJ_FLAG_HIDDEN);
     w_anim(list, ax_x, -W / 3, 0, MS_MOVE - 40, 0, NULL);
@@ -279,7 +342,7 @@ static void open_device(int i) {
     lv_obj_add_flag(detail, LV_OBJ_FLAG_CLICKABLE);
     w_tap(w_button(detail, I_LEFT, &icons_30, 8, 10, 52, 52, C_CARD), on_back, NULL);
     big_name = w_text(detail, "", &inter_26b, C_TEXT);
-    one_line(big_name, W - 66 - 22);
+    one_line(big_name, W - 66 - 56);
     lv_obj_set_pos(big_name, 66, 21);
     big_slider = big_power = NULL;
     memset(big_extra, 0, sizeof big_extra);
@@ -291,6 +354,7 @@ static void open_device(int i) {
     big_slider = lv_slider_create(detail);
     lv_obj_remove_style_all(big_slider);
     lv_obj_set_size(big_slider, 124, 290);
+    lv_obj_set_style_anim_duration(big_slider, 260, 0);
     lv_obj_align(big_slider, LV_ALIGN_TOP_MID, 0, 144);
     lv_slider_set_range(big_slider, 0, 100);
     lv_obj_set_style_radius(big_slider, 34, 0);
@@ -334,6 +398,8 @@ static void on_dial(lv_event_t *e) {
     if (syncing) return;
     const heat_t *h = &room->heat[heat];
     float v = h->min + (float)lv_arc_get_value(dial) * h->step;
+    lv_anim_delete(dial, ax_dial);
+    dial_to = lv_arc_get_value(dial);
     show_target(v);                                     /* preview while dragging */
     if (lv_event_get_code(e) == LV_EVENT_RELEASED && v != h->target) { set_target(home, room, heat, v); changed(); }
 }
@@ -348,7 +414,9 @@ static void dial_range(void) {
 }
 static void on_tab(lv_event_t *e) {
     heat = (int)(intptr_t)lv_event_get_user_data(e);
+    lv_anim_delete(dial, ax_dial);
     syncing = true; dial_range(); syncing = false;
+    dial_to = NONE;
     sheet_sync();
 }
 static void on_close(lv_event_t *e) { (void)e; sheet_close(); }
@@ -361,6 +429,11 @@ static void header(lv_obj_t *p, const char *text) {
 }
 static void clear(void) {
     lv_anim_delete(sheet, ax_x);
+    for (int i = 0; i < MAX_TILES; i++) { lv_anim_delete(&tile[i], ax_lit); lv_anim_delete(&tile[i], ax_shake); }
+    if (dial) lv_anim_delete(dial, ax_dial);
+    dial_busy = detail_busy = plan_key = plan_busy = NULL;
+    dial_to = NONE;
+    memset(settings_value, 0, sizeof settings_value);
     if (detail) { lv_obj_delete_async(detail); lv_obj_add_flag(detail, LV_OBJ_FLAG_HIDDEN); }
     if (list) { lv_obj_delete_async(list); lv_obj_add_flag(list, LV_OBJ_FLAG_HIDDEN); }
     list = detail = dial = NULL; device = -1; heat = 0;
@@ -378,6 +451,7 @@ static void slide_in(void) {
 
 void sheet_room(room_t *r) {
     bool was_open = open;
+    const room_t *before = room;
     clear();
     room = r;
     header(list, r->name);
@@ -417,6 +491,7 @@ void sheet_room(room_t *r) {
         lv_obj_align(dial_now, LV_ALIGN_TOP_MID, 0, 128);
         dial_flame = w_text(card, I_FLAME, &icons_30, C_ORANGE);
         lv_obj_align(dial_flame, LV_ALIGN_TOP_MID, 0, 166);
+        w_loop(dial_flame, ax_opa, 255, 110, 1100, true);
         for (int i = 0; i < 2; i++) {
             dial_step[i] = w_button(card, i ? I_PLUS : I_MINUS, &icons_22, i ? W - 2 * PAD - 66 : 12, 146, 54, 54, C_KEY);
             w_tap(dial_step[i], on_step, (void *)(intptr_t)(i ? 1 : -1));
@@ -437,7 +512,9 @@ void sheet_room(room_t *r) {
         lv_obj_set_pos(tile[i].name, 14, 55);
         tile[i].state = w_text(b, "", &inter_15, C_MUTED);
         lv_obj_set_pos(tile[i].state, 14, 77);
-        tile[i].dot = w_box(b, 60, 26, 8, 8, C_BLUE, 4);
+        tile[i].x = PAD + (i % 2) * (TILE_W + 8);
+        /* tiles arrive one after another */
+        if (!was_open || r != before) { int y1 = (i / 2) * (TILE_H + 8); lv_obj_set_y(b, y1 + 36); w_anim(b, ax_y, y1 + 36, y1, 300, 90 + i * 45, NULL); }
         w_tap(b, on_tile, (void *)(intptr_t)i);
         lv_obj_add_event_cb(b, on_more, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
         if (r->devices[i].more) {
@@ -446,6 +523,11 @@ void sheet_room(room_t *r) {
             w_tap(m, on_more, (void *)(intptr_t)i);
             tile[i].more = m;
         }
+    }
+    if (!r->heat_count && !r->device_count) {
+        lv_obj_t *none = w_text(list, I_DEVICE, &icons_30, C_LINE);
+        lv_obj_align(none, LV_ALIGN_TOP_MID, 0, 232);
+        lv_obj_align(w_text(list, "No devices yet", &inter_18, C_MUTED), LV_ALIGN_TOP_MID, 0, 278);
     }
     slide_in();
     sheet_sync();
@@ -461,6 +543,7 @@ static void on_brightness(lv_event_t *e) {
     brightness = lv_slider_get_value(lv_event_get_target(e));
     if (light_cb) light_cb(brightness);
 }
+static void on_plan(lv_event_t *e) { (void)e; panel_ask(ASK_FLOOR_PLAN); settings_sync(); }
 void sheet_settings(void) {
     clear();
     room = NULL;
@@ -481,15 +564,40 @@ void sheet_settings(void) {
     }
     lv_obj_add_event_cb(s, on_brightness, LV_EVENT_VALUE_CHANGED, NULL);
 
-    const char *k[3] = { "Wi-Fi", "Hub", "Version" };
-    const char *v[3] = { home->wifi, home->hub_connected ? home->name : "Not reachable", "Simulator" };
-    lv_obj_t *rows = w_box(list, PAD, 178, W - 2 * PAD, 3 * 58, C_RAISED, 22);
-    for (int i = 0; i < 3; i++) {
+    static const char *const k[4] = { "Wi-Fi", "Hub", "Floor plan", "Version" };
+    lv_obj_t *rows = w_box(list, PAD, 178, W - 2 * PAD, 4 * 58, C_RAISED, 22);
+    for (int i = 0; i < 4; i++) {
         lv_obj_align(w_text(rows, k[i], &inter_18, C_TEXT), LV_ALIGN_TOP_LEFT, 18, 18 + i * 58);
-        lv_obj_align(w_text(rows, v[i], &inter_18, C_MUTED), LV_ALIGN_TOP_RIGHT, -18, 18 + i * 58);
+        settings_value[i] = w_text(rows, "", &inter_18, C_MUTED);
+        lv_obj_align(settings_value[i], LV_ALIGN_TOP_RIGHT, -18, 18 + i * 58);
         if (i) w_box(rows, 18, i * 58, W - 2 * PAD - 36, 1, C_KEY, 0);
     }
+    plan_key = w_box(rows, W - 2 * PAD - 114, 2 * 58 + 8, 100, 42, C_KEY, 21);
+    lv_obj_center(w_text(plan_key, "Refresh", &inter_15, C_TEXT));
+    w_tap(plan_key, on_plan, NULL);
+    lv_obj_t *logo = lv_image_create(list), *word = lv_image_create(list);
+    lv_image_set_src(logo, &art_mark_small);
+    lv_image_set_src(word, &art_name);
+    lv_obj_set_style_image_recolor(word, lv_color_hex(C_MUTED), 0);
+    lv_obj_set_style_image_recolor_opa(word, LV_OPA_COVER, 0);
+    lv_obj_set_pos(logo, (W - 138) / 2, H - 70);
+    lv_obj_set_pos(word, (W - 138) / 2 + 42, H - 62);
     slide_in();
+    settings_sync();
+}
+static void settings_sync(void) {
+    if (!settings_value[0]) return;
+    static bool asked;
+    bool loading = home->plan == PLAN_LOADING;
+    w_put(settings_value[0], home->link == LINK_NO_WIFI ? "Not connected" : home->wifi);
+    w_put(settings_value[1], home->hub_connected ? home->name : home->link == LINK_JOINING ? "Connecting" : "Not reachable");
+    w_put(settings_value[2], loading ? "" : home->plan == PLAN_FAILED ? "Couldn't refresh" : "Up to date");
+    w_put(settings_value[3], home->version);
+    asked |= loading;
+    if (home->plan == PLAN_FAILED) asked = false;                /* offer it again */
+    w_show(plan_key, !loading && !asked && home->hub_connected);
+    w_show(settings_value[2], !loading && lv_obj_has_flag(plan_key, LV_OBJ_FLAG_HIDDEN));
+    brand_busy(&plan_busy, lv_obj_get_parent(plan_key), 24, W - 2 * PAD - 32, 2 * 58 + 29, loading);
 }
 
 static void hidden(lv_anim_t *a) { (void)a; if (!open) lv_obj_add_flag(sheet, LV_OBJ_FLAG_HIDDEN); }

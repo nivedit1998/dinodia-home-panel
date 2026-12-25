@@ -6,6 +6,12 @@
 bool hub_start(home_t *home, const char *folder);
 bool hub_tick(int ms);                 /* true if the panel was sent something */
 void hub_connect(bool on);             /* dropping the link loses messages; reconnecting re-reads everything */
+void hub_wifi(bool on);
+void hub_start_up(int ms);             /* forget everything and connect again, as after a restart */
+void hub_update(void);                 /* pretend new software arrives */
+void hub_remove(void);                 /* this panel is removed on the Hub */
+void hub_slow(int ms);                 /* how long devices take to answer; 0 for normal */
+void hub_all_rooms(bool chosen);
 void hub_automatic(bool on);
 void hub_rename(void);                 /* as if renamed in the app */
 void hub_room(const char *area_id, bool chosen);

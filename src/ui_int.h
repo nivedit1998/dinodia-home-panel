@@ -11,7 +11,7 @@
 #define C_LINE    0x48484A
 #define C_TEXT    0xFFFFFF
 #define C_MUTED   0x98989D
-#define C_BLUE    0x0A84FF
+#define C_BLUE    0x6C95FF      /* the middle of the Dinodia gradient */
 #define C_ORANGE  0xFF9F0A
 #define C_YELLOW  0xFFD60A
 #define C_RED     0xFF453A
@@ -47,6 +47,12 @@
 #define I_UNLOCK  "\uEAE1"
 #define I_DEVICE  "\uEA95"
 
+/* brand_art.c, made from the logo */
+typedef struct { short x, y, w; } trace_point_t;      /* w 0 starts a new line */
+extern const trace_point_t art_trace[];
+extern const int art_trace_count;
+LV_IMAGE_DECLARE(art_mark); LV_IMAGE_DECLARE(art_mark_small); LV_IMAGE_DECLARE(art_words); LV_IMAGE_DECLARE(art_name);
+
 LV_FONT_DECLARE(inter_15) LV_FONT_DECLARE(inter_18) LV_FONT_DECLARE(inter_18b)
 LV_FONT_DECLARE(inter_26b) LV_FONT_DECLARE(inter_48) LV_FONT_DECLARE(inter_132)
 LV_FONT_DECLARE(icons_22) LV_FONT_DECLARE(icons_30) LV_FONT_DECLARE(icons_64)
@@ -63,6 +69,29 @@ void ax_x(void *o, int32_t v);
 void ax_y(void *o, int32_t v);
 void ax_opa(void *o, int32_t v);
 void w_delete_done(lv_anim_t *a);
+/* these change nothing, and so redraw nothing, when the value is already there */
+void w_put(lv_obj_t *label, const char *s);
+void w_tint(lv_obj_t *label, uint32_t color);
+void w_paint(lv_obj_t *o, uint32_t color);
+void w_show(lv_obj_t *o, bool on);
+void w_fade_in(lv_obj_t *o, int ms, int delay);
+void w_loop(void *o, lv_anim_exec_xcb_t exec, int from, int to, int ms, bool there_and_back);
+
+/* brand.c */
+#define MARK 136
+uint32_t brand_color(int percent);                     /* cyan, blue, violet */
+lv_obj_t *brand_mark(lv_obj_t *parent, int x, int y, bool draw_itself, bool busy);
+lv_obj_t *brand_words(lv_obj_t *parent, int y);
+lv_obj_t *brand_spinner(lv_obj_t *parent, int size, int width);
+lv_obj_t *brand_ring(lv_obj_t *parent, int size, int width);
+void brand_ring_set(void *ring, int32_t thousandth);
+lv_obj_t *brand_button(lv_obj_t *parent, const char *s, int x, int y, int w, int h);
+void brand_busy(lv_obj_t **slot, lv_obj_t *parent, int size, int cx, int cy, bool on);   /* a small spinner, once a wait is noticeable */
+
+/* status.c */
+void status_create(lv_obj_t *page, lv_obj_t *screen, home_t *home, void (*on_home)(void), void (*on_setup)(bool wifi_only));
+bool status_sync(void);                        /* true while a full screen covers the home */
+void status_center(bool beside_sheet);
 
 /* plan.c */
 lv_obj_t *plan_create(lv_obj_t *parent, home_t *home, void (*on_room)(int room));
@@ -81,5 +110,5 @@ void sheet_sync(void);
 void sheet_rebuild(void);                      /* rooms or devices came or went */
 
 /* setup.c */
-void setup_start(lv_obj_t *parent, home_t *home, void (*done)(void));
+void setup_start(lv_obj_t *parent, home_t *home, bool wifi_only, void (*done)(void));
 #endif

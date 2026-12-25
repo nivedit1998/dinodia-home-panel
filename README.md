@@ -16,11 +16,26 @@ A 7-inch wall panel for a Dinodia home. It shows the floor plan; tap a room to c
     ./run.sh --all-types # also one of every other device kind
     ./run.sh --idle 5   # idle clock after 5 seconds (normally 60)
 
-Tap a room, tap a tile to switch it, tap its arrow or press and hold for the full control. Keys: **H** drops the Hub, **B** switches automatic boiler control, **N** renames a room. The first build downloads LVGL 9.2.2.
+Tap a room, tap a tile to switch it, tap its arrow or press and hold for the full control. Keys, to see each state:
+
+| Key | What happens |
+|---|---|
+| **0** | Starts again, as if just plugged in |
+| **H** / **W** | Loses or restores the Hub / the Wi-Fi |
+| **S** | Devices answer slowly (3 seconds) |
+| **F** | Devices refuse every request |
+| **B** | Automatic boiler control |
+| **N** | Renames a room and a light |
+| **U** | A software update |
+| **E** | No rooms chosen for this panel |
+| **R** | Panel removed on the Hub |
+
+In setup: password `wrongpass` is refused, "Neighbour" has no Hub, and on "Home Wi-Fi Guest" the first code runs out.
+ The first build downloads LVGL 9.2.2.
 
 ## Screens
 
-Setup (hello, Wi-Fi, password, finding the Hub, code, connected), floor plan with floor switcher, room (radiators, boiler, lights), light, panel settings, Hub not reachable, idle clock.
+Setup (welcome, looking for networks, password, joining, finding the Hub, code, connected, and what can go wrong at each), starting, floor plan with floor switcher, room, device, empty room, panel settings, reconnecting, no Wi-Fi, no Hub, no rooms, panel removed, updating, idle clock.
 
 ## Check it
 
@@ -38,6 +53,8 @@ Setup (hello, Wi-Fi, password, finding the Hub, code, connected), floor plan wit
 | `src/plan.c` | Floor plan | Mac and board |
 | `src/sheet.c` | Room, device and settings card | Mac and board |
 | `src/setup.c` | First-time setup (simulated) | Mac and board |
+| `src/status.c` | Full-screen states and the connection message | Mac and board |
+| `src/brand.c`, `src/brand_art.c` | Dinodia mark, spinner, progress ring, main button (`scripts/make_brand.cjs`) | Mac and board |
 | `src/ui.c`, `src/widgets.c` | Home, idle, shared pieces | Mac and board |
 | `src/sample_home.c` | The iOS app's sample flat (`scripts/make_floorplan.py`) | Mac only |
 | `sim/hub.c`, `sim/data/` | Pretend Hub and its sample messages (`scripts/make_sample.py`) | Mac only |
@@ -54,7 +71,8 @@ Same shape as the tenant iOS app: areas, devices, controls and control states fr
     names set in the app   ->     |
                                   +->  commands back to the Hub
 
-- A tap shows at once, marked with a dot until the device reports the value. A refused command returns to the last report.
+- A tap shows at once, with a ring on that tile if the answer takes a moment. A refused or unanswered request returns to the last report, and that tile shakes and says "Didn't work".
+- Every screen follows from this data, including connection, updates and removal (`home_t`). Each tile and each room remembers what it last showed and redraws only itself, only when that changes.
 - Readings past `validUntil` are greyed with their age, from `lastReported` (state evidence version 2).
 - A missed or restarted event stream triggers a new snapshot. One difference: the app re-reads the snapshot after every event; the panel applies the change from the event.
 - Names use the app's `tenant-device-context` fields. `panel.boilerAutomatic` is the panel's own addition: the Hub does not send it yet.
@@ -74,7 +92,7 @@ Room and device names come from the Hub, which already receives them from the Pl
 
 ## Motion
 
-Chosen to suit the ESP32-P4: position, size and colour only. No blur, shadows, gradients or bitmap scaling, and fades go to black. Opening a room redraws nearly the whole screen for 0.28 s and is the heaviest moment. **Frame rate on the real board has not been measured.**
+Chosen to suit the ESP32-P4: position, colour, opacity, lines and arcs. No blur, shadows or bitmap scaling; the only gradient fill is on the main button. Share of the screen redrawn at worst: a tile 3%, a light and its room 16%, nothing at all while the home is still. Opening a room redraws nearly the whole screen for 0.28 s and is the heaviest moment. **Frame rate on the real board has not been measured.**
 
 ## Target board
 

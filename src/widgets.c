@@ -1,3 +1,4 @@
+#include <string.h>
 #include "ui_int.h"
 
 uint32_t mix(uint32_t a, uint32_t b, int p) {
@@ -50,6 +51,7 @@ lv_obj_t *w_button(lv_obj_t *parent, const char *s, const lv_font_t *font, int x
 }
 
 void w_enable(lv_obj_t *o, bool on) {
+    if (on == lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE) && lv_obj_get_style_opa(o, 0) == (on ? LV_OPA_COVER : LV_OPA_40)) return;
     if (on) lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE); else lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_opa(o, on ? LV_OPA_COVER : LV_OPA_40, 0);
 }
@@ -70,3 +72,32 @@ void ax_x(void *o, int32_t v) { lv_obj_set_x(o, v); }
 void ax_y(void *o, int32_t v) { lv_obj_set_y(o, v); }
 void ax_opa(void *o, int32_t v) { lv_obj_set_style_opa(o, (lv_opa_t)v, 0); }
 void w_delete_done(lv_anim_t *a) { lv_obj_delete_async(a->var); }
+
+void w_put(lv_obj_t *l, const char *s) { if (strcmp(lv_label_get_text(l), s)) lv_label_set_text(l, s); }
+void w_tint(lv_obj_t *l, uint32_t c) {
+    lv_color_t to = lv_color_hex(c);
+    if (!lv_color_eq(lv_obj_get_style_text_color(l, 0), to)) lv_obj_set_style_text_color(l, to, 0);
+}
+void w_paint(lv_obj_t *o, uint32_t c) {
+    lv_color_t to = lv_color_hex(c);
+    if (!lv_color_eq(lv_obj_get_style_bg_color(o, 0), to)) lv_obj_set_style_bg_color(o, to, 0);
+}
+void w_show(lv_obj_t *o, bool on) {
+    if (on != lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+    if (on) lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+void w_fade_in(lv_obj_t *o, int ms, int delay) {
+    lv_obj_set_style_opa(o, 0, 0);
+    w_anim(o, ax_opa, 0, 255, ms, delay, NULL);
+}
+void w_loop(void *o, lv_anim_exec_xcb_t exec, int from, int to, int ms, bool back) {
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, o);
+    lv_anim_set_exec_cb(&a, exec);
+    lv_anim_set_values(&a, from, to);
+    lv_anim_set_duration(&a, ms);
+    if (back) { lv_anim_set_playback_duration(&a, ms); lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out); }
+    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_start(&a);
+}

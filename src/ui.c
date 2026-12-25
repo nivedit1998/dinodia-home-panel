@@ -5,7 +5,7 @@
 #define TICK_MS 50
 
 static home_t *home;
-static lv_obj_t *page, *clock_text, *offline, *seg, *pill, *seg_text[4], *idle, *idle_clock, *idle_info;
+static lv_obj_t *page, *clock_text, *bulbs, *bulb_icon, *inside, *seg, *pill, *seg_text[4], *idle, *idle_clock, *idle_info;
 static int floor_i, hour = 9, minute = 41, idle_seconds = 60;
 static bool idle_on, ready;
 
@@ -18,12 +18,13 @@ static void seg_center(bool open) {
     int w = lv_obj_get_width(seg);
     w_anim(seg, ax_x, lv_obj_get_x(seg), ((open ? 624 : PANEL_W) - w) / 2, MS_MOVE, 0, NULL);
 }
-static void closed(void) { plan_select(-1); seg_center(false); }
+static void closed(void) { plan_select(-1); seg_center(false); status_center(false); }
 static void on_room(int i) {
     const floor_t *f = &home->floors[floor_i];
     if (i < 0 || i >= f->room_count || !f->rooms[i].shown) { sheet_close(); return; }
     plan_select(i);
     seg_center(true);
+    status_center(true);
     sheet_room(&home->floors[floor_i].rooms[i]);
 }
 static void on_floor(lv_event_t *e) {
@@ -34,7 +35,7 @@ static void on_floor(lv_event_t *e) {
     seg_move(220);
     plan_floor(i, true);
 }
-static void on_gear(lv_event_t *e) { (void)e; plan_select(-1); plan_zoom(true); seg_center(true); sheet_settings(); }
+static void on_gear(lv_event_t *e) { (void)e; plan_select(-1); plan_zoom(true); seg_center(true); status_center(true); sheet_settings(); }
 
 static void show_time(void) {
     char t[8];
@@ -46,16 +47,23 @@ static void show_time(void) {
     lv_obj_align_to(idle_info, idle_clock, LV_ALIGN_OUT_BOTTOM_MID, 0, 16);
 }
 static void idle_text(void) {
-    float sum = 0; int n = 0;
-    for (int f = 0; f < home->floor_count; f++)
-        for (int r = 0; r < home->floors[f].room_count; r++) {
-            const room_t *q = &home->floors[f].rooms[r];
-            const heat_t *h = q->shown ? room_heat(q) : NULL;
-            if (h && h->kind == HEAT_RADIATOR && h->has_temp && !heat_stale(home, h)) { sum += h->temp; n++; }
-        }
     char t[32] = "";
-    if (n) snprintf(t, sizeof t, "%.1f° inside", (double)(sum / n));
-    lv_label_set_text(idle_info, home->hub_connected ? t : "Hub not reachable");
+    float warm;
+    if (home_temperature(home, &warm)) snprintf(t, sizeof t, "%.1f° inside", (double)warm);
+    w_put(idle_info, home->hub_connected ? t : "Hub not reachable");
+}
+/* lights on and warmth indoors, beside the clock */
+static void summary(void) {
+    char t[16];
+    float warm;
+    int on = home_lights_on(home);
+    snprintf(t, sizeof t, "%d", on);
+    w_put(bulbs, t);
+    w_tint(bulb_icon, on && home->hub_connected ? C_YELLOW : C_MUTED);
+    w_show(bulbs, on > 0); w_show(bulb_icon, on > 0);
+    bool known = home_temperature(home, &warm);
+    if (known) { snprintf(t, sizeof t, "%.1f°", (double)warm); w_put(inside, t); }
+    w_show(inside, known);
 }
 static void idle_hidden(lv_anim_t *a) { (void)a; lv_obj_add_flag(idle, LV_OBJ_FLAG_HIDDEN); }
 static void wake(lv_event_t *e) {
@@ -74,13 +82,21 @@ static void sleep_now(void) {
 }
 static void tick(lv_timer_t *t) {
     (void)t;
-    if (home_tick(home, TICK_MS)) { sheet_sync(); plan_refresh(); }
-    if (ready && !idle_on && lv_display_get_inactive_time(NULL) > (uint32_t)idle_seconds * 1000) sleep_now();
+    if (home_tick(home, TICK_MS)) { sheet_sync(); plan_refresh(); summary(); }
+    if (ready && !status_sync() && !idle_on && lv_display_get_inactive_time(NULL) > (uint32_t)idle_seconds * 1000) sleep_now();
 }
+static void home_ready(void) { plan_reveal(); }
 static void setup_done(void) {
     ready = true;
     lv_obj_remove_flag(page, LV_OBJ_FLAG_HIDDEN);
-    plan_reveal();
+    panel_ask(ASK_SETUP_DONE);
+    if (!status_sync()) plan_reveal();
+}
+static void set_up(bool wifi_only) {
+    if (!ready) return;
+    ready = false;
+    sheet_close();
+    setup_start(lv_screen_active(), home, wifi_only, setup_done);
 }
 
 void ui_set_time(int h, int m) {
@@ -90,13 +106,12 @@ void ui_set_time(int h, int m) {
 }
 void ui_set_idle_seconds(int s) { idle_seconds = s; }
 void ui_hub_changed(void) {
-    static bool was = true;
     static uint32_t layout;
-    if (was != home->hub_connected) w_anim(offline, ax_y, lv_obj_get_y(offline), home->hub_connected ? -50 : 14, MS_MOVE, 0, NULL);
-    was = home->hub_connected;
     if (layout && layout != home->layout) sheet_rebuild();
     layout = home->layout;
-    sheet_sync(); plan_refresh(); idle_text();
+    sheet_sync(); plan_refresh(); idle_text(); summary();
+    if (ready) status_sync();
+    if (idle_on && ready && status_sync()) wake(NULL);
 }
 
 void ui_init(home_t *h, bool setup, void (*backlight)(int)) {
@@ -107,19 +122,27 @@ void ui_init(home_t *h, bool setup, void (*backlight)(int)) {
     page = w_box(screen, 0, 0, PANEL_W, PANEL_H, C_BG, 0);
 
     plan_create(page, home, on_room);
-    lv_obj_t *brand = w_text(page, "DINODIA", &inter_15, C_MUTED);
-    lv_obj_set_style_text_letter_space(brand, 4, 0);
-    lv_obj_set_pos(brand, 30, 26);
-    clock_text = w_text(page, "", &inter_18b, C_TEXT);
-    lv_obj_align(clock_text, LV_ALIGN_TOP_RIGHT, -84, 24);
+    lv_obj_t *mark = lv_image_create(page), *brand = lv_image_create(page);
+    lv_image_set_src(mark, &art_mark_small);
+    lv_obj_set_pos(mark, 26, 18);
+    lv_image_set_src(brand, &art_name);
+    lv_obj_set_style_image_recolor(brand, lv_color_hex(0xE5E5EA), 0);
+    lv_obj_set_style_image_recolor_opa(brand, LV_OPA_COVER, 0);
+    lv_obj_set_pos(brand, 68, 26);
+    lv_obj_t *info = w_box(page, 0, 0, LV_SIZE_CONTENT, 40, C_BG, 0);
+    lv_obj_align(info, LV_ALIGN_TOP_RIGHT, -84, 14);
+    lv_obj_set_flex_flow(info, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(info, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(info, 6, 0);
+    bulb_icon = w_text(info, I_BULB_ON, &icons_22, C_YELLOW);
+    bulbs = w_text(info, "", &inter_18, C_TEXT);
+    lv_obj_set_style_margin_right(bulbs, 14, 0);
+    inside = w_text(info, "", &inter_18, C_TEXT);
+    lv_obj_set_style_margin_right(inside, 14, 0);
+    clock_text = w_text(info, "", &inter_18b, C_TEXT);
     lv_obj_t *gear = w_button(page, I_GEAR, &icons_22, PANEL_W - 72, 10, 52, 48, C_BG);
     lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), lv_color_hex(C_MUTED), 0);
     w_tap(gear, on_gear, NULL);
-
-    offline = w_box(page, (PANEL_W - 230) / 2, -50, 230, 40, 0x3A1512, 20);
-    lv_obj_t *t = w_text(offline, "Hub not reachable", &inter_18, 0xFF8A80);
-    lv_obj_align(t, LV_ALIGN_CENTER, 14, 0);
-    lv_obj_align_to(w_text(offline, I_NOWIFI, &icons_22, 0xFF8A80), t, LV_ALIGN_OUT_LEFT_MID, -8, 0);
 
     int w = home->floor_count * SEG_W + 8;
     seg = w_box(page, (PANEL_W - w) / 2, 532, w, 52, C_CARD, 26);
@@ -133,6 +156,7 @@ void ui_init(home_t *h, bool setup, void (*backlight)(int)) {
     }
     seg_move(1);
     if (home->floor_count < 2) lv_obj_add_flag(seg, LV_OBJ_FLAG_HIDDEN);
+    status_create(page, screen, home, home_ready, set_up);
     sheet_create(page, home, closed, backlight);
 
     idle = w_box(screen, 0, 0, PANEL_W, PANEL_H, C_BG, 0);
@@ -141,11 +165,15 @@ void ui_init(home_t *h, bool setup, void (*backlight)(int)) {
     lv_obj_add_event_cb(idle, wake, LV_EVENT_CLICKED, NULL);
     idle_clock = w_text(idle, "", &inter_132, 0xB0B0B5);
     idle_info = w_text(idle, "", &inter_18, C_MUTED);
+    lv_obj_t *small = lv_image_create(idle);
+    lv_image_set_src(small, &art_mark_small);
+    lv_obj_set_style_opa(small, LV_OPA_60, 0);
+    lv_obj_align(small, LV_ALIGN_BOTTOM_MID, 0, -34);
     idle_text();
     show_time();
 
     lv_timer_create(tick, TICK_MS, NULL);
     ui_hub_changed();
-    if (setup) { lv_obj_add_flag(page, LV_OBJ_FLAG_HIDDEN); setup_start(screen, home, setup_done); }
-    else setup_done();
+    if (setup) { lv_obj_add_flag(page, LV_OBJ_FLAG_HIDDEN); setup_start(screen, home, false, setup_done); }
+    else { ready = true; if (!status_sync()) plan_reveal(); }
 }

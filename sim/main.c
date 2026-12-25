@@ -1,9 +1,12 @@
 /* Mac simulator.
  *   panel_sim [--all-types] [--setup] [--offline] [--idle SECONDS]     window; H drops or restores the Hub,
- *                                                        B automatic boiler, N renames a room
+ *                                                        B automatic boiler, N renames a room, W Wi-Fi,
+ *                                                        F devices refuse, S devices answer slowly, U update,
+ *                                                        E no rooms chosen, R panel removed, 0 starts again
  * With --script, no window opens and these run in order (times in ms):
  *   --tap X,Y  --hold X,Y  --drag X1,Y1,X2,Y2  --wait MS  --hub 0|1  --auto 0|1  --rename  --refuse 0|1
  *   --room AREA_ID,0|1 (chosen for this panel or not)  --shot FILE.bmp  --log FILE (messages to and from the Hub)
+ *   --boot MS (start again)  --wifi 0|1  --slow MS  --rooms 0|1  --update  --remove
  *   --film DIR (every frame at 30 fps)  --stats (pixels redrawn per frame) */
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,7 +20,7 @@
 static uint32_t frame[PANEL_W * PANEL_H];
 static uint32_t now_ms;
 static int px, py; static bool down;
-static volatile bool toggle_hub, toggle_auto, rename_now;
+static volatile SDL_Keycode pressed;
 static const char *film; static int film_n, film_ms;
 static long frame_px, worst_px, total_px; static int frames;
 static double worst_ms, total_ms;
@@ -90,6 +93,12 @@ static int script(int argc, char **argv) {
         else if (!strcmp(a, "--auto")) { hub_automatic(atoi(v)); ui_hub_changed(); i++; }
         else if (!strcmp(a, "--rename")) { hub_rename(); ui_hub_changed(); }
         else if (!strcmp(a, "--refuse")) { hub_say_no(atoi(v)); i++; }
+        else if (!strcmp(a, "--boot")) { hub_start_up(atoi(v)); ui_hub_changed(); i++; }
+        else if (!strcmp(a, "--wifi")) { hub_wifi(atoi(v)); ui_hub_changed(); i++; }
+        else if (!strcmp(a, "--rooms")) { hub_all_rooms(atoi(v)); ui_hub_changed(); i++; }
+        else if (!strcmp(a, "--slow")) { hub_slow(atoi(v)); i++; }
+        else if (!strcmp(a, "--update")) hub_update();
+        else if (!strcmp(a, "--remove")) { hub_remove(); ui_hub_changed(); }
         else if (!strcmp(a, "--log")) { hub_log(v); i++; }
         else if (!strcmp(a, "--room")) {
             char id[80];
@@ -109,11 +118,22 @@ static int script(int argc, char **argv) {
 }
 static int key_watch(void *u, SDL_Event *e) {
     (void)u;
-    if (e->type != SDL_KEYDOWN) return 0;
-    if (e->key.keysym.sym == SDLK_h) toggle_hub = true;
-    if (e->key.keysym.sym == SDLK_b) toggle_auto = true;
-    if (e->key.keysym.sym == SDLK_n) rename_now = true;
+    if (e->type == SDL_KEYDOWN && !e->key.repeat) pressed = e->key.keysym.sym;
     return 0;
+}
+static void key(home_t *home, SDL_Keycode k) {
+    static bool refuse, slow, none;
+    if (k == SDLK_h) hub_connect(!home->hub_connected);
+    else if (k == SDLK_w) hub_wifi(!home->hub_connected);
+    else if (k == SDLK_b) hub_automatic(!home->boiler_automatic);
+    else if (k == SDLK_n) hub_rename();
+    else if (k == SDLK_f) hub_say_no(refuse = !refuse);
+    else if (k == SDLK_s) hub_slow((slow = !slow) ? 3000 : 0);
+    else if (k == SDLK_u) hub_update();
+    else if (k == SDLK_e) hub_all_rooms(!(none = !none));
+    else if (k == SDLK_r) hub_remove();
+    else if (k == SDLK_0) hub_start_up(2600);
+    ui_hub_changed();
 }
 /* The Mac has no panel backlight, so darken the picture instead. */
 static void backlight(int percent) {
@@ -152,6 +172,7 @@ int main(int argc, char **argv) {
         ui_init(home, setup, backlight);
         return script(argc, argv);
     }
+    if (!setup && home->hub_connected) hub_start_up(2600);      /* as when the panel is plugged in */
     lv_display_t *d = lv_sdl_window_create(PANEL_W, PANEL_H);
     lv_sdl_window_set_title(d, "Dinodia Home Panel");
     lv_sdl_mouse_create();
@@ -162,9 +183,7 @@ int main(int argc, char **argv) {
         time_t t = time(NULL);
         struct tm *c = localtime(&t);
         ui_set_time(c->tm_hour, c->tm_min);
-        if (toggle_hub) { toggle_hub = false; hub_connect(!home->hub_connected); ui_hub_changed(); }
-        if (toggle_auto) { toggle_auto = false; hub_automatic(!home->boiler_automatic); ui_hub_changed(); }
-        if (rename_now) { rename_now = false; hub_rename(); ui_hub_changed(); }
+        if (pressed) { SDL_Keycode k = pressed; pressed = 0; key(home, k); }
         uint32_t now = SDL_GetTicks();
         if (hub_tick((int)(now - now_ms))) ui_hub_changed();
         now_ms = now;

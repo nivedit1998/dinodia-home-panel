@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Random taps, holds, drags and Hub drops. Usage: stress.py path/to/panel_sim (ideally built with -fsanitize=address)."""
+"""Random taps, holds, drags, lost links, updates and removals. Usage: stress.py path/to/panel_sim (ideally built with -fsanitize=address)."""
 import concurrent.futures, random, subprocess, sys
 
 def run(seed):
@@ -16,6 +16,8 @@ def run(seed):
         elif k < .90: a += ["--auto", str(r.randrange(2))]
         elif k < .92: a += [["--rename"], ["--refuse", str(r.randrange(2))], ["--room", r.choice(["area:living", "area:kitchen", "area:bed4"]) + "," + str(r.randrange(2))]][r.randrange(3)]
         elif k < .925: a += ["--wait", "61000"]
+        elif k < .95: a += r.choice([["--wifi", "0"], ["--wifi", "1"], ["--rooms", "0"], ["--rooms", "1"], ["--update"], ["--remove"],
+                                     ["--boot", str(r.randrange(50, 4000))], ["--slow", str(r.choice([0, 0, 3000]))]])
         else: a += ["--wait", str(r.randrange(10, 500))]
     p = subprocess.run(a, capture_output=True, text=True, timeout=120)
     return seed, p.returncode, "\n".join(l for l in p.stderr.splitlines() if "ERROR" in l or l.strip().startswith("#"))[:1800]

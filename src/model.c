@@ -50,6 +50,33 @@ int room_at(const floor_t *floor, int x, int y) {
     return -1;
 }
 
+void home_link(home_t *home, link_t link) { home->link = link; home->hub_connected = link == LINK_LIVE; }
+int home_lights_on(const home_t *home) {
+    int n = 0;
+    for (int f = 0; f < home->floor_count; f++)
+        for (int r = 0; r < home->floors[f].room_count; r++)
+            for (int i = 0; i < home->floors[f].rooms[r].device_count; i++) {
+                const device_t *d = &home->floors[f].rooms[r].devices[i];
+                n += d->kind <= DEVICE_LAMP && d->on && !d->offline;
+            }
+    return n;
+}
+bool home_temperature(const home_t *home, float *average) {
+    float sum = 0; int n = 0;
+    for (int f = 0; f < home->floor_count; f++)
+        for (int r = 0; r < home->floors[f].room_count; r++) {
+            const heat_t *h = room_heat(&home->floors[f].rooms[r]);
+            if (h && h->kind == HEAT_RADIATOR && h->has_temp && !heat_stale(home, h)) { sum += h->temp; n++; }
+        }
+    if (n) *average = sum / (float)n;
+    return n > 0;
+}
+bool home_empty(const home_t *home) {
+    for (int f = 0; f < home->floor_count; f++)
+        for (int r = 0; r < home->floors[f].room_count; r++) if (home->floors[f].rooms[r].shown) return false;
+    return true;
+}
+
 /* ---- from the store to the rooms ---- */
 static bool mentions(const char *s, const char *word) {
     size_t n = strlen(word);
@@ -72,7 +99,7 @@ static void add_heat(home_t *home, room_t *room, int source) {
     const stored_device_t *d = &home->store.device[source];
     const control_t *target = &d->control[ROLE_TARGET], *ambient = &d->control[ROLE_AMBIENT], *demand = &d->control[ROLE_DEMAND];
     heat_t *h = &room->heat[room->heat_count++];
-    *h = (heat_t){ .name = d->name, .source = source, .offline = d->offline || !d->installed, .pending = target->waiting,
+    *h = (heat_t){ .name = d->name, .source = source, .offline = d->offline || !d->installed, .pending = target->waiting, .failed = target->failed_ms > 0,
         .kind = mentions(d->label, "boiler") || mentions(d->name, "boiler") ? HEAT_BOILER : HEAT_RADIATOR,
         .has_temp = ambient->known, .temp = (float)ambient->value, .fresh = ambient->fresh,
         .has_target = target->known || target->waiting, .target = (float)control_value(target),
@@ -118,18 +145,18 @@ static void add_device(home_t *home, room_t *room, int source) {
     const control_t *power = &d->control[ROLE_POWER], *level = &d->control[ROLE_BRIGHTNESS], *color = &d->control[ROLE_COLOR];
     const control_t *shown = NULL;                     /* what stands for a device with no power switch */
     int controls = 0;
-    bool waiting = false;
+    bool waiting = false, failed = false;
     for (int i = 0; i < SLOTS; i++) {
         const control_t *c = &d->control[i];
         if (!c->present) continue;
         controls++;
-        waiting |= c->waiting;
+        waiting |= c->waiting; failed |= c->failed_ms > 0;
         if (!shown && c->kind != VAL_ACTION) shown = c;
     }
     if (d->control[ROLE_POSITION].present) shown = &d->control[ROLE_POSITION];
     device_t *l = &room->devices[room->device_count++];
     *l = (device_t){ .name = d->name, .source = source, .offline = d->offline || !d->installed, .kind = kind_of(d),
-        .has_power = power->present && power->writable, .level = NONE, .warmth = NONE, .pending = waiting };
+        .has_power = power->present && power->writable, .level = NONE, .warmth = NONE, .pending = waiting, .failed = failed && !waiting };
     const control_t *main = power->present ? power : shown;
     if (main) {
         l->known = main->known || main->waiting;
@@ -204,6 +231,12 @@ bool home_names(home_t *home, const char *json) {
     if (!store_names(&home->store, json)) return false;
     arrange(home);
     return true;
+}
+void home_forget(home_t *home) {
+    bool (*send)(const char *) = home->store.send;
+    memset(&home->store, 0, sizeof home->store);
+    home->store.send = send;
+    arrange(home);
 }
 bool home_tick(home_t *home, int ms) {
     if (!store_tick(&home->store, ms)) return false;

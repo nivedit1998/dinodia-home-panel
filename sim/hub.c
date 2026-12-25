@@ -6,6 +6,7 @@
 #include "cJSON.h"
 #define ACCEPT_MS 60
 #define APPLY_MS 450
+#define SEARCH_MS 6000                       /* then say the Hub cannot be found */
 #define REPORT_MS 120000
 
 static home_t *home;
@@ -13,7 +14,8 @@ static cJSON *snapshot, *names, *hidden;
 static struct { cJSON *command; int age; bool accepted; } queue[32];
 static int queued, since_report, stream;
 static long long clock_ms;
-static bool refuse;
+static bool refuse, wifi_lost, restarting;
+static int apply_ms = APPLY_MS, link_ms, update_ms = -1, plan_ms;
 static FILE *log_file;
 int hub_commands;
 
@@ -129,14 +131,34 @@ static bool receive(const char *json) {
     return true;
 }
 
+/* connection, updates and floor plan: the things that change without a Hub message */
+static bool background(int ms) {
+    bool changed = false;
+    if (home->link == LINK_JOINING && (link_ms -= ms) <= 0) {
+        changed = true;
+        if (restarting) { restarting = false; hub_connect(true); }
+        else home_link(home, wifi_lost ? LINK_NO_WIFI : LINK_NO_HUB);
+    }
+    if (update_ms >= 0) {
+        update_ms += ms;
+        int now = update_ms < 7000 ? update_ms / 70 : update_ms < 8800 ? 100 : NONE;
+        changed |= now != home->update;
+        home->update = now;
+        if (now == NONE) update_ms = -1;
+    }
+    if (home->plan == PLAN_LOADING && (plan_ms -= ms) <= 0) { home->plan = home->hub_connected ? PLAN_READY : PLAN_FAILED; changed = true; }
+    return changed;
+}
+
 bool hub_tick(int ms) {
+    bool changed = background(ms);
     double before = get(snapshot, "sequence")->valuedouble;
     clock_ms += ms;
     for (int i = 0; i < queued; i++) {
         queue[i].age += ms;
         if (!queue[i].accepted && queue[i].age >= ACCEPT_MS) { queue[i].accepted = true; send_result(queue[i].command, "accepted"); }
     }
-    while (queued && queue[0].age >= APPLY_MS) {
+    while (queued && queue[0].age >= apply_ms) {
         cJSON *c = queue[0].command, *s = find_state(str(c, "deviceId"), str(c, "controlId"));
         memmove(queue, queue + 1, sizeof queue[0] * (size_t)--queued);
         if (!refuse && cJSON_IsNull(get(c, "value"))) send_result(c, "applied");      /* a button: no state to report */
@@ -155,12 +177,35 @@ bool hub_tick(int ms) {
             if (!strcmp(str(s, "quality"), "fresh")) report(s, NULL);
     }
     if (home->store.needs_snapshot && home->hub_connected) { send_snapshot(); return true; }
-    return get(snapshot, "sequence")->valuedouble != before;
+    return changed || get(snapshot, "sequence")->valuedouble != before;
 }
 void hub_connect(bool on) {
-    if (home->hub_connected == on) return;
-    home->hub_connected = on;
+    if (home->hub_connected == on && !restarting) return;
+    restarting = false;
+    if (on) wifi_lost = false;
+    home_link(home, on ? LINK_LIVE : LINK_JOINING);
+    link_ms = SEARCH_MS;
     if (on) { send_snapshot(); send_names(); }
+}
+void hub_wifi(bool on) {
+    if (on) { hub_connect(true); return; }
+    wifi_lost = true; restarting = false;
+    home_link(home, LINK_JOINING); link_ms = 1500;
+}
+void hub_start_up(int ms) {
+    home_forget(home);
+    home->removed = false; home->update = NONE; update_ms = -1; home->plan = PLAN_READY;
+    while (queued) cJSON_Delete(queue[--queued].command);
+    home_link(home, LINK_JOINING);
+    link_ms = ms; restarting = true;
+}
+void hub_update(void) { if (update_ms < 0) update_ms = 0; }
+void hub_remove(void) { hub_connect(false); hub_start_up(1 << 30); home->removed = true; restarting = false; }
+void hub_slow(int ms) { apply_ms = ms ? ms : APPLY_MS; }
+void panel_ask(ask_t what) {
+    if (what == ASK_FLOOR_PLAN) { if (home->plan != PLAN_LOADING) { home->plan = PLAN_LOADING; plan_ms = 1600; } }
+    else if (what == ASK_SETUP_DONE) { wifi_lost = false; hub_start_up(1200); }
+    else if (!home->hub_connected) { home_link(home, LINK_JOINING); link_ms = 2200; restarting = true; wifi_lost = false; }   /* trying again works here */
 }
 void hub_automatic(bool on) {
     set(get(names, "panel"), "boilerAutomatic", cJSON_CreateBool(on));
@@ -185,11 +230,17 @@ void hub_room(const char *id, bool chosen) {
     cJSON_SetNumberValue(get(snapshot, "sequence"), get(snapshot, "sequence")->valuedouble + 1);
     if (home->hub_connected) send_snapshot();
 }
+void hub_all_rooms(bool chosen) {
+    cJSON *from = chosen ? hidden : get(get(snapshot, "data"), "areas"), *to = chosen ? get(get(snapshot, "data"), "areas") : hidden;
+    while (cJSON_GetArraySize(from)) cJSON_AddItemToArray(to, cJSON_DetachItemFromArray(from, 0));
+    cJSON_SetNumberValue(get(snapshot, "sequence"), get(snapshot, "sequence")->valuedouble + 1);
+    if (home->hub_connected) send_snapshot();
+}
 void hub_say_no(bool on) { refuse = on; }
 void hub_lose_events(int count) {
     char id[40];
     bool was = home->hub_connected;
-    home->hub_connected = false;
+    home->hub_connected = false;            /* the panel does not notice */
     while (count--) report(find_state("device:living-l1", "control:brightness"), cJSON_CreateNumber(10 + count));
     home->hub_connected = was;
     snprintf(id, sizeof id, "stream:sample-%d", ++stream);

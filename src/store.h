@@ -11,6 +11,7 @@
 #define ID_SIZE 161                /* the contract allows 160 */
 #define NAME_SIZE 164
 #define COMMAND_WAIT_MS 20000      /* then fall back to the last reported value */
+#define FAILED_MS 3500             /* how long a refused or unanswered request stays marked */
 
 /* Controls with a place of their own, found by semanticRole, never by brand or model.
  * Every other control a device has goes in one of the extra slots after them. */
@@ -37,6 +38,7 @@ typedef struct {
     bool waiting, applied;
     double wanted;
     int wait_ms;
+    int failed_ms;                 /* above 0: the last request did not work */
     int64_t revision_at_send;
     char command_id[40];
 } control_t;

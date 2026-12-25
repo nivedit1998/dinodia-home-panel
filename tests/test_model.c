@@ -62,8 +62,16 @@ int main(int argc, char **argv) {
     /* a refused command goes back to what the device last said */
     hub_say_no(true);
     assert(set_power(home, living, 0, false) && !ceiling->on);
-    pass(600); assert(ceiling->on && !ceiling->pending);
+    pass(600); assert(ceiling->on && !ceiling->pending && ceiling->failed);
+    assert(!living->devices[1].failed);                          /* only that device is marked */
+    pass(4000); assert(!ceiling->failed);
     hub_say_no(false);
+    /* a device that never answers is given up on, and says so */
+    hub_slow(60000);
+    assert(set_power(home, living, 0, false)); pass(19000); assert(ceiling->pending && !ceiling->failed);
+    pass(1500); assert(!ceiling->pending && ceiling->failed && ceiling->on);
+    hub_slow(0); pass(4000); assert(!ceiling->failed);
+    assert(set_power(home, living, 0, true)); pass(600);
 
     /* heating limits come from the control */
     assert(set_target(home, living, 0, 30) && !set_target(home, living, 0, 30.5f));
@@ -123,6 +131,21 @@ int main(int argc, char **argv) {
     assert(!set_power(home, living, 0, !on) && ceiling->on == on && !set_target(home, living, 0, 20) && !set_level(home, living, 0, 50));
     assert(hub_commands == sent);
     hub_connect(true); pass(50); assert(hub_commands == sent);
+
+    /* the whole-screen states come from the same data */
+    float inside;
+    assert(home_lights_on(home) > 0 && home_temperature(home, &inside) && inside > 15 && !home_empty(home));
+    hub_connect(false); assert(home->link == LINK_JOINING && !home->hub_connected && !home_temperature(home, &inside));
+    pass(6100); assert(home->link == LINK_NO_HUB);
+    panel_ask(ASK_RECONNECT); assert(home->link == LINK_JOINING);
+    pass(2300); assert(home->link == LINK_LIVE && home->hub_connected);
+    hub_wifi(false); pass(1600); assert(home->link == LINK_NO_WIFI);
+    hub_wifi(true); assert(home->link == LINK_LIVE);
+    hub_all_rooms(false); assert(home_empty(home)); hub_all_rooms(true); assert(!home_empty(home));
+    hub_update(); pass(3500); assert(home->update >= 45 && home->update <= 55); pass(6000); assert(home->update == NONE);
+    panel_ask(ASK_FLOOR_PLAN); assert(home->plan == PLAN_LOADING); pass(1700); assert(home->plan == PLAN_READY);
+    hub_remove(); assert(home->removed && !home->store.loaded && home_empty(home) && !set_power(home, living, 0, true));
+    hub_start_up(1000); assert(!home->removed && home->link == LINK_JOINING); pass(1100); assert(home->store.loaded && home->hub_connected);
 
     /* every other kind of device (not in the app's sample) */
     home->store = (store_t){0};

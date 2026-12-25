@@ -193,7 +193,9 @@ bool store_snapshot(store_t *s, const char *json) {
             stored_device_t *was = find_device(s, n->device[i].id);
             for (int r = 0; was && r < SLOTS; r++) {
                 control_t *o = &was->control[r], *c = &n->device[i].control[r];
-                if (!o->waiting || !c->present || !same(o->id, c->id)) continue;
+                if (!c->present || !same(o->id, c->id)) continue;
+                c->failed_ms = o->failed_ms;
+                if (!o->waiting) continue;
                 if (c->known && close_to(c->value, o->wanted) && c->revision > o->revision_at_send) continue;
                 c->waiting = true; c->applied = o->applied; c->wanted = o->wanted; c->wait_ms = o->wait_ms;
                 c->revision_at_send = o->revision_at_send;
@@ -223,7 +225,7 @@ static void read_result(store_t *s, const cJSON *j) {
                 c->applied = true;
                 if (c->kind == VAL_ACTION) c->waiting = false;
                 else if (c->known && close_to(c->value, c->wanted)) c->waiting = false;
-            } else if (!same(status, "accepted")) c->waiting = false;   /* failed: show what the device reports */
+            } else if (!same(status, "accepted")) { c->waiting = false; c->failed_ms = FAILED_MS; }   /* show what the device reports */
         }
 }
 
@@ -314,7 +316,7 @@ bool store_command(store_t *s, stored_device_t *d, int slot, double value) {
     cJSON_AddStringToObject(j, "idempotencyKey", key);
     char *json = cJSON_PrintUnformatted(j);
     cJSON_Delete(j);
-    c->waiting = true; c->applied = false; c->wanted = value; c->wait_ms = c->kind == VAL_ACTION ? 1500 : COMMAND_WAIT_MS;
+    c->waiting = true; c->applied = false; c->failed_ms = 0; c->wanted = value; c->wait_ms = c->kind == VAL_ACTION ? 1500 : COMMAND_WAIT_MS;
     c->revision_at_send = c->revision;
     strcpy(c->command_id, id);
     bool sent = json && s->send && s->send(json);
@@ -331,7 +333,11 @@ bool store_tick(store_t *s, int ms) {
             control_t *c = &s->device[i].control[r];
             bool fresh = fresh_now(s, c);
             if (fresh != c->fresh) { c->fresh = fresh; changed = true; }
-            if (c->waiting && (c->wait_ms -= ms) <= 0) { c->waiting = false; changed = true; }
+            if (c->failed_ms > 0 && (c->failed_ms -= ms) <= 0) { c->failed_ms = 0; changed = true; }
+            if (c->waiting && (c->wait_ms -= ms) <= 0) {
+                c->waiting = false; changed = true;
+                if (c->kind != VAL_ACTION) c->failed_ms = FAILED_MS;
+            }
         }
     return changed;
 }

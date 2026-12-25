@@ -33,6 +33,7 @@ typedef struct {
     int warmth;                /* 0 cool to 100 warm; NONE if fixed */
     bool offline;              /* the Hub cannot reach the device */
     bool pending;              /* sent, not yet confirmed by the Hub */
+    bool failed;               /* the last request did not work; clears by itself */
     int source;                /* index in the store */
 } device_t;
 
@@ -44,7 +45,7 @@ typedef struct {
     bool fresh;                /* the temperature reading is current */
     int reading_age;           /* minutes */
     int demand;                /* reported by the device: 1 heating, 0 idle; NONE if it does not say */
-    bool offline, pending;
+    bool offline, pending, failed;
     int source;
 } heat_t;
 
@@ -69,8 +70,16 @@ typedef struct {
     room_t *rooms; int room_count;
 } floor_t;
 
+/* How the panel reaches the Hub. hub_connected is true only when LIVE. */
+typedef enum { LINK_LIVE, LINK_JOINING, LINK_NO_WIFI, LINK_NO_HUB } link_t;
+typedef enum { PLAN_READY, PLAN_LOADING, PLAN_FAILED } plan_state_t;
+
 typedef struct {
-    const char *name, *wifi;
+    const char *name, *wifi, *version;
+    link_t link;
+    bool removed;              /* the Hub no longer knows this panel */
+    int update;                /* new software: NONE, or 0 to 100 */
+    plan_state_t plan;         /* fetching the floor plan again */
     floor_t *floors; int floor_count;
     bool hub_connected;
     bool boiler_automatic;     /* the Hub runs the boiler from radiator demand */
@@ -79,12 +88,21 @@ typedef struct {
 } home_t;
 
 home_t *sample_home(void);
+void home_link(home_t *home, link_t link);
+int home_lights_on(const home_t *home);
+bool home_temperature(const home_t *home, float *average);   /* current radiator readings only */
+bool home_empty(const home_t *home);                         /* no room chosen for this panel */
+
+/* What the screens ask of the board (or the simulator). */
+typedef enum { ASK_RECONNECT, ASK_FLOOR_PLAN, ASK_SETUP_DONE } ask_t;
+void panel_ask(ask_t what);
 
 /* Messages from the Hub. True if the screens need redrawing. */
 bool home_snapshot(home_t *home, const char *json);
 bool home_event(home_t *home, const char *json);
 bool home_names(home_t *home, const char *json);
 bool home_tick(home_t *home, int ms);
+void home_forget(home_t *home);                              /* back to an empty panel */
 
 bool room_light_on(const room_t *room);
 int  room_light_level(const room_t *room);           /* 0 to 100, brightest light */

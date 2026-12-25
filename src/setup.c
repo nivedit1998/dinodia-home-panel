@@ -1,18 +1,23 @@
-/* First-time setup. Networks, joining and the code are stand-ins for now. */
+/* First-time setup. Networks, joining and the code are stand-ins for now. To see each problem in the simulator:
+ * password "wrongpass" is refused, "Neighbour" has no Hub, and on "Home Wi-Fi Guest" the first code runs out. */
 #include <string.h>
 #include "ui_int.h"
 
-typedef enum { HELLO, WIFI, PASSWORD, JOINING, CODE, ROOMS, DONE } step_t;
+typedef enum { HELLO, WIFI, PASSWORD, JOINING, FINDING, NO_HUB, CODE, EXPIRED, ROOMS, DONE } step_t;
 static home_t *home;
 static void (*done_cb)(void);
-static lv_obj_t *root, *view, *entry, *join;
+static lv_obj_t *root, *view, *entry, *join, *rows;
+static lv_timer_t *timer;               /* the one step waiting to happen */
+static bool scanned, wrong, renewed, short_way;
 static const char *network;
 static bool moving;                     /* ignore taps while pages change */
 static void show(step_t step, bool back);
 
 static const struct { const char *name; bool locked; } networks[] = {
-    { "Home Wi-Fi", true }, { "Home Wi-Fi Guest", false }, { "Neighbour", true },
+    { "Home Wi-Fi", true }, { "Home Wi-Fi Guest", false }, { "Neighbour", false },
 };
+#define NETWORKS 3
+static void ax_shake(void *o, int32_t v);
 
 static lv_obj_t *title(const char *s, int y) {
     lv_obj_t *t = w_text(view, s, &inter_26b, C_TEXT);
@@ -26,17 +31,31 @@ static lv_obj_t *note(const char *s, int y) {
 }
 static void go(lv_event_t *e) { if (!moving) show((step_t)(intptr_t)lv_event_get_user_data(e), false); }
 static void go_back(lv_event_t *e) { if (!moving) show((step_t)(intptr_t)lv_event_get_user_data(e), true); }
-static void timed(lv_timer_t *t) { show((step_t)(intptr_t)lv_timer_get_user_data(t), false); }
-static void after(int ms, step_t step) { lv_timer_set_repeat_count(lv_timer_create(timed, ms, (void *)(intptr_t)step), 1); }
+static void timed(lv_timer_t *t) {
+    step_t next = (step_t)(intptr_t)lv_timer_get_user_data(t);
+    timer = NULL;                       /* LVGL removes it after this one run */
+    show(next, next == PASSWORD);
+}
+static void after(int ms, step_t step) {
+    timer = lv_timer_create(timed, (uint32_t)ms, (void *)(intptr_t)step);
+    lv_timer_set_repeat_count(timer, 1);
+}
 static void pick(lv_event_t *e) {
     if (moving) return;
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     network = networks[i].name;
+    wrong = false;
     show(networks[i].locked ? PASSWORD : JOINING, false);
+}
+static void on_join(lv_event_t *e) {
+    (void)e;
+    if (moving || !entry || strlen(lv_textarea_get_text(entry)) < 8) return;
+    wrong = !strcmp(lv_textarea_get_text(entry), "wrongpass");
+    show(JOINING, false);
 }
 static void typed(lv_event_t *e) {
     if (moving || !entry) return;
-    if (lv_event_get_code(e) == LV_EVENT_READY) { if (strlen(lv_textarea_get_text(entry)) >= 8) show(JOINING, false); return; }
+    if (lv_event_get_code(e) == LV_EVENT_READY) { on_join(e); return; }
     w_enable(join, strlen(lv_textarea_get_text(entry)) >= 8);
 }
 static void peek(lv_event_t *e) {
@@ -45,24 +64,6 @@ static void peek(lv_event_t *e) {
     lv_textarea_set_password_mode(entry, hide);
     lv_label_set_text(lv_obj_get_child(lv_event_get_target(e), 0), hide ? I_EYE : I_NOEYE);
 }
-static void ax_ring(void *o, int32_t v) { lv_arc_set_end_angle(o, v); }
-static lv_obj_t *ring(int y, uint32_t color) {
-    lv_obj_t *a = lv_arc_create(view);
-    lv_obj_set_size(a, 120, 120);
-    lv_obj_align(a, LV_ALIGN_TOP_MID, 0, y);
-    lv_obj_remove_style(a, NULL, LV_PART_KNOB);
-    lv_obj_remove_flag(a, LV_OBJ_FLAG_CLICKABLE);
-    lv_arc_set_rotation(a, 270);
-    lv_arc_set_bg_angles(a, 0, 360);
-    lv_arc_set_angles(a, 0, 0);
-    lv_obj_set_style_arc_width(a, 6, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(a, 6, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(a, lv_color_hex(C_RAISED), LV_PART_MAIN);
-    lv_obj_set_style_arc_color(a, lv_color_hex(color), LV_PART_INDICATOR);
-    return a;
-}
-static void spin(void *o, int32_t v) { lv_arc_set_rotation(o, v); }
-
 #define SIDE (lv_buttonmatrix_ctrl_t)(LV_BUTTONMATRIX_CTRL_CHECKED | 3)
 #define KEY  (lv_buttonmatrix_ctrl_t)2
 static const char *const lower[] = { "q","w","e","r","t","y","u","i","o","p","\n", "a","s","d","f","g","h","j","k","l","\n",
@@ -78,7 +79,9 @@ static const lv_buttonmatrix_ctrl_t other_ctrl[] = { KEY,KEY,KEY,KEY,KEY,KEY,KEY
 
 static void password_page(void) {
     w_tap(w_button(view, I_LEFT, &icons_30, 24, 20, 56, 56, C_BG), go_back, (void *)(intptr_t)WIFI);
-    title(network, 32);
+    lv_obj_t *t = title(wrong ? "That password didn't work" : network, 32);
+    if (wrong) { w_tint(t, 0xFF8A80); w_anim(t, ax_shake, 0, 1000, 480, MS_MOVE + 60, NULL); }
+    wrong = false;
     entry = lv_textarea_create(view);
     lv_obj_remove_style_all(entry);
     lv_textarea_set_one_line(entry, true);
@@ -102,8 +105,8 @@ static void password_page(void) {
     lv_obj_add_state(entry, LV_STATE_FOCUSED);
     lv_obj_t *eye = w_button(view, I_EYE, &icons_22, 636, 100, 60, 60, C_CARD);
     w_tap(eye, peek, NULL);
-    join = w_button(view, "Join", &inter_18b, 708, 100, 112, 60, C_BLUE);
-    w_tap(join, go, (void *)(intptr_t)JOINING);
+    join = brand_button(view, "Join", 708, 100, 112, 60);
+    w_tap(join, on_join, NULL);
     w_enable(join, false);
     lv_obj_add_event_cb(entry, typed, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_add_event_cb(entry, typed, LV_EVENT_READY, NULL);
@@ -130,78 +133,103 @@ static void password_page(void) {
     lv_keyboard_set_textarea(kb, entry);
 }
 
-static void finished(lv_anim_t *a) { lv_obj_delete_async(a->var); done_cb(); }
+static void on_done(lv_anim_t *a) { lv_obj_delete_async(a->var); view = NULL; done_cb(); }
 static void gone(lv_anim_t *a) { moving = false; lv_obj_delete_async(a->var); }
+static void ax_shake(void *o, int32_t v) { lv_obj_set_style_translate_x(o, lv_trigo_sin((int16_t)(v * 1080 / 1000 % 360)) * 12 * (1000 - v) / 1000 / 32768, 0); }
+
+/* ---- networks: grey rows while looking, then the real ones ---- */
+static void networks_in(void) {
+    lv_obj_clean(rows);
+    for (int i = 0; i < NETWORKS; i++) {
+        lv_obj_t *r = w_box(rows, 0, i * 84, 500, 74, C_CARD, 22);
+        lv_obj_align(w_text(r, networks[i].name, &inter_18, C_TEXT), LV_ALIGN_LEFT_MID, 24, 0);
+        lv_obj_align(w_text(r, I_WIFI, &icons_22, C_TEXT), LV_ALIGN_RIGHT_MID, -22, 0);
+        if (networks[i].locked) lv_obj_align(w_text(r, I_LOCK, &icons_22, C_MUTED), LV_ALIGN_RIGHT_MID, -58, 0);
+        w_tap(r, pick, (void *)(intptr_t)i);
+        if (!scanned) w_fade_in(r, 260, i * 80);
+    }
+    scanned = true;
+}
+static void found(lv_timer_t *t) { (void)t; timer = NULL; networks_in(); }
+static void wifi_page(void) {
+    title("Choose Wi-Fi", 70);
+    rows = w_box(view, 262, 140, 500, 420, C_BG, 0);
+    if (scanned) { networks_in(); return; }
+    for (int i = 0; i < NETWORKS; i++) {
+        lv_obj_t *r = w_box(rows, 0, i * 84, 500, 74, C_CARD, 22);
+        w_box(r, 24, 28, 190 - i * 30, 18, C_KEY, 9);
+        w_box(r, 454, 26, 22, 22, C_KEY, 11);
+        w_loop(r, ax_opa, 255, 120, 620 + i * 60, true);
+    }
+    timer = lv_timer_create(found, 1700, NULL);
+    lv_timer_set_repeat_count(timer, 1);
+}
+static void busy_page(const char *what) {
+    brand_mark(view, (PANEL_W - MARK) / 2, 180, false, true);
+    title(what, 350);
+}
+/* something went wrong: what, and what to press */
+static void problem_page(const char *what, const char *help, const char *button, step_t next, bool other_wifi) {
+    brand_mark(view, (PANEL_W - MARK) / 2, 104, false, false);
+    title(what, 272);
+    note(help, 314);
+    w_tap(brand_button(view, button, (PANEL_W - 220) / 2, 392, 220, 60), go, (void *)(intptr_t)next);
+    if (other_wifi) w_tap(w_button(view, "Change Wi-Fi", &inter_18b, (PANEL_W - 220) / 2, 466, 220, 56, C_CARD), go_back, (void *)(intptr_t)WIFI);
+}
+
 static void show(step_t step, bool back) {
-    if (step == DONE) { w_anim(root, ax_opa, 255, 0, 300, 0, finished); return; }
+    if (timer) { lv_timer_delete(timer); timer = NULL; }
+    if (step == DONE) { moving = true; w_anim(root, ax_opa, 255, 0, 300, 0, on_done); return; }
     lv_obj_t *old = view;
     if (old) { moving = true; w_anim(old, ax_x, 0, back ? PANEL_W : -PANEL_W, MS_MOVE + 40, 0, gone); }
-    entry = NULL;                       /* the password goes with its page */
+    entry = rows = NULL;                /* the password goes with its page */
     view = w_box(root, 0, 0, PANEL_W, PANEL_H, C_BG, 0);
     switch (step) {
         case HELLO: {
-            lv_obj_t *t = w_text(view, "Hello", &inter_48, C_TEXT);
-            lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 200);
-            lv_obj_t *n = note("Welcome to your Dinodia home", 274);
-            lv_obj_t *b = w_button(view, "Set up", &inter_18b, (PANEL_W - 220) / 2, 420, 220, 60, C_BLUE);
+            brand_mark(view, (PANEL_W - MARK) / 2, 116, true, false);
+            w_fade_in(brand_words(view, 284), 600, 900);
+            lv_obj_t *n = note("Welcome home", 344);
+            lv_obj_t *b = brand_button(view, "Set up", (PANEL_W - 220) / 2, 430, 220, 60);
             w_tap(b, go, (void *)(intptr_t)WIFI);
-            w_anim(t, ax_opa, 0, 255, 700, 200, NULL);
-            w_anim(n, ax_opa, 0, 255, 700, 600, NULL);
-            w_anim(b, ax_opa, 0, 255, 500, 1000, NULL);
-            lv_obj_set_style_opa(t, 0, 0); lv_obj_set_style_opa(n, 0, 0); lv_obj_set_style_opa(b, 0, 0);
+            w_fade_in(n, 600, 1300);
+            w_fade_in(b, 500, 1600);
             return;
         }
-        case WIFI:
-            title("Choose Wi-Fi", 70);
-            for (int i = 0; i < 3; i++) {
-                lv_obj_t *r = w_box(view, 262, 140 + i * 84, 500, 74, C_CARD, 22);
-                lv_obj_align(w_text(r, networks[i].name, &inter_18, C_TEXT), LV_ALIGN_LEFT_MID, 24, 0);
-                lv_obj_align(w_text(r, I_WIFI, &icons_22, C_TEXT), LV_ALIGN_RIGHT_MID, -22, 0);
-                if (networks[i].locked) lv_obj_align(w_text(r, I_LOCK, &icons_22, C_MUTED), LV_ALIGN_RIGHT_MID, -58, 0);
-                w_tap(r, pick, (void *)(intptr_t)i);
-            }
-            break;
+        case WIFI: wifi_page(); break;
         case PASSWORD: password_page(); break;
-        case JOINING: {
-            home->wifi = network;
-            lv_obj_t *a = ring(190, C_BLUE);
-            lv_arc_set_angles(a, 0, 80);
-            lv_anim_t s;
-            lv_anim_init(&s);
-            lv_anim_set_var(&s, a);
-            lv_anim_set_exec_cb(&s, spin);
-            lv_anim_set_values(&s, 0, 360);
-            lv_anim_set_duration(&s, 900);
-            lv_anim_set_repeat_count(&s, LV_ANIM_REPEAT_INFINITE);
-            lv_anim_start(&s);
-            title("Finding your Hub", 346);
-            after(2200, CODE);
+        case JOINING: home->wifi = network; busy_page("Joining Wi-Fi"); after(1700, wrong ? PASSWORD : short_way ? DONE : FINDING); break;
+        case FINDING:
+            busy_page("Finding your Hub");
+            after(2200, !strcmp(network, "Neighbour") ? NO_HUB : CODE);
             break;
-        }
+        case NO_HUB: problem_page("Can't find your Hub", "It must be on the same Wi-Fi", "Try again", FINDING, true); break;
         case CODE: {
-            title(home->name, 130);
-            const char *code = "482913";                /* the Hub will issue this */
+            title(home->name, 116);
+            const char *code = renewed ? "705318" : "482913";   /* the Hub will issue this */
             for (int i = 0; i < 6; i++) {
                 char d[2] = { code[i], 0 };
-                lv_obj_t *b = w_box(view, 237 + i * 88 + (i > 2 ? 30 : 0), 210, 76, 100, C_CARD, 20);
+                lv_obj_t *b = w_box(view, 237 + i * 88 + (i > 2 ? 30 : 0), 190, 76, 100, C_CARD, 20);
                 lv_obj_center(w_text(b, d, &inter_48, C_TEXT));
-                lv_obj_set_style_opa(b, 0, 0);
-                w_anim(b, ax_opa, 0, 255, 220, 250 + i * 70, NULL);
+                w_fade_in(b, 220, 250 + i * 70);
             }
-            note("Enter this code on the Hub", 350);
-            after(5000, ROOMS);
+            note("Enter this code on the Hub", 326);
+            lv_obj_t *s = brand_spinner(view, 34, 3);
+            lv_obj_align(s, LV_ALIGN_TOP_MID, 0, 420);
+            bool expires = !renewed && !strcmp(network, "Home Wi-Fi Guest");
+            after(5000, expires ? EXPIRED : ROOMS);
             break;
         }
+        case EXPIRED: renewed = true; problem_page("That code ran out", "Codes last a few minutes", "New code", CODE, false); break;
         case ROOMS: {
-            lv_obj_t *a = ring(180, C_GREEN);
-            w_anim(a, ax_ring, 0, 360, 500, 250, NULL);
-            lv_obj_t *c = w_text(view, I_CHECK, &icons_64, C_GREEN);
+            lv_obj_t *a = brand_ring(view, 124, 6);
+            lv_obj_align(a, LV_ALIGN_TOP_MID, 0, 178);
+            w_anim(a, brand_ring_set, 0, 1000, 620, 250, NULL);
+            lv_obj_t *c = w_text(view, I_CHECK, &icons_64, C_TEXT);
             lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 208);
-            lv_obj_set_style_opa(c, 0, 0);
-            w_anim(c, ax_opa, 0, 255, 250, 650, NULL);
+            w_fade_in(c, 250, 760);
             title("Connected", 336);
             note("Now choose rooms on the Hub", 378);
-            after(3200, DONE);
+            after(3000, DONE);
             break;
         }
         default: break;
@@ -209,8 +237,11 @@ static void show(step_t step, bool back) {
     if (old) w_anim(view, ax_x, back ? -PANEL_W : PANEL_W, 0, MS_MOVE + 40, 0, NULL);
 }
 
-void setup_start(lv_obj_t *parent, home_t *h, void (*done)(void)) {
+void setup_start(lv_obj_t *parent, home_t *h, bool wifi_only, void (*done)(void)) {
     home = h; done_cb = done; view = NULL;
+    moving = scanned = wrong = renewed = false;
+    short_way = wifi_only;
     root = w_box(parent, 0, 0, PANEL_W, PANEL_H, C_BG, 0);
-    show(HELLO, false);
+    lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);
+    show(wifi_only ? WIFI : HELLO, false);
 }
