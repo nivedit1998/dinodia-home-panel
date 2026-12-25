@@ -38,17 +38,17 @@ static const shape_t g_furniture[] = {
 static room_t g_rooms[] = {
     {"Living room",true,{{12,12,228,128},{12,140,252,180}},2,
      {{12,12},{240,12},{240,140},{264,140},{264,320},{12,320}},6,{134,172},
-     {{"Ceiling light",DEVICE_LIGHT,true},{"Floor lamp",DEVICE_LAMP,false}},2,true,20.5f,21},
+     {{"Ceiling",DEVICE_LIGHT,true,80,40,false,0,false,0},{"Floor lamp",DEVICE_LAMP,false,45,80,false,0,false,0},{"TV",DEVICE_PLUG,true,NONE,NONE,false,0,false,0},{"Blinds",DEVICE_BLIND,false,60,NONE,false,60,false,0}},4,true,20.5f,21.5f,2,0},
     {"Kitchen",true,{{249,12,294,119}},1,{{249,12},{543,12},{543,131},{249,131}},4,{413,82},
-     {{"Ceiling light",DEVICE_LIGHT,true}},1,true,20.5f,20},
+     {{"Ceiling",DEVICE_LIGHT,true,100,20,false,0,false,0},{"Worktop",DEVICE_LIGHT,false,60,NONE,false,0,false,0},{"Coffee",DEVICE_PLUG,false,NONE,NONE,false,0,false,0}},3,true,20.5f,20.0f,2,0},
     {"Bathroom",true,{{552,12,205,119}},1,{{552,12},{757,12},{757,131},{552,131}},4,{650,84},
-     {{0}},0,true,21.0f,21},
+     {{"Ceiling",DEVICE_LIGHT,false,NONE,NONE,false,0,false,0}},1,true,21.0f,21.0f,2,0},
     {"Hallway",true,{{273,140,297,180},{570,140,41,53}},2,
      {{273,140},{611,140},{611,193},{570,193},{570,320},{273,320}},6,{434,200},
-     {{"Ceiling light",DEVICE_LIGHT,true}},1,true,20.5f,18},
+     {{"Ceiling",DEVICE_LIGHT,true,35,70,false,0,false,0}},1,true,19.0f,18.0f,2,0},
     {"Bedroom",true,{{620,139,262,181},{579,202,41,118}},2,
      {{620,139},{882,139},{882,320},{579,320},{579,202},{620,202}},6,{746,184},
-     {{"Ceiling light",DEVICE_LIGHT,true}},1,true,20.5f,19},
+     {{"Ceiling",DEVICE_LIGHT,false,70,60,false,0,false,0},{"Bedside",DEVICE_LAMP,true,20,100,false,0,false,0},{"Blinds",DEVICE_BLIND,false,0,NONE,false,0,false,0},{"Fan",DEVICE_PLUG,false,NONE,NONE,true,0,false,0}},4,true,18.5f,19.0f,2,0},
 };
 
 static const rect_t f_walls[] = {
@@ -65,19 +65,19 @@ static const shape_t f_furniture[] = {
 };
 static room_t f_rooms[] = {
     {"Main bedroom",true,{{12,12,318,308}},1,{{12,12},{330,12},{330,320},{12,320}},4,{170,200},
-     {{"Ceiling light",DEVICE_LIGHT,false},{"Bedside lamp",DEVICE_LAMP,false}},2,true,19.5f,18},
+     {{"Ceiling",DEVICE_LIGHT,false,70,50,false,0,false,0},{"Bedside",DEVICE_LAMP,false,30,90,false,0,false,0},{"Blinds",DEVICE_BLIND,false,100,NONE,false,100,false,0}},3,true,19.5f,18.0f,2,0},
     {"Study",true,{{339,12,418,128}},1,{{339,12},{757,12},{757,140},{339,140}},4,{548,80},
-     {{"Ceiling light",DEVICE_LIGHT,false}},1,true,19.0f,18},
+     {{"Desk lamp",DEVICE_LAMP,true,90,10,false,0,false,0}},1,true,19.0f,18.0f,75,0},
     {"Landing",true,{{339,149,201,171}},1,{{339,149},{540,149},{540,320},{339,320}},4,{440,225},
-     {{"Ceiling light",DEVICE_LIGHT,true}},1,false,0,0},
+     {{"Ceiling",DEVICE_LIGHT,true,NONE,NONE,false,0,false,0}},1,false,0,0,0,0},
     /* not chosen for this panel: drawn as walls only */
     {"Lodger room",false,{{549,149,208,171}},1,{{549,149},{757,149},{757,320},{549,320}},4,{653,225},
-     {{"Ceiling light",DEVICE_LIGHT,true}},1,true,20.0f,20},
+     {{"Ceiling",DEVICE_LIGHT,true,NONE,NONE,false,0,false,0}},1,true,20.0f,20.0f,2,0},
 };
 
 static floor_t floors[] = {
     {"Ground floor",g_walls,N(g_walls),g_windows,N(g_windows),g_doors,N(g_doors),g_furniture,N(g_furniture),g_rooms,N(g_rooms)},
     {"First floor",f_walls,N(f_walls),f_windows,N(f_windows),f_doors,N(f_doors),f_furniture,N(f_furniture),f_rooms,N(f_rooms)},
 };
-static home_t home = { floors, 2, true };
+static home_t home = { "Sample home", "Home Wi-Fi", floors, 2, true };
 home_t *sample_home(void) { return &home; }

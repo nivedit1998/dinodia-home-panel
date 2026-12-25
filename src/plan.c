@@ -1,0 +1,217 @@
+/* The floor plan. Drawn from shapes every frame: flat fills and thin lines, no
+ * bitmaps, so zooming stays sharp and only changed rooms are redrawn. */
+#include <stdio.h>
+#include <string.h>
+#include "ui_int.h"
+
+#define VIEW_Y 64
+#define VIEW_H 452
+#define OPEN_W 624              /* width left beside the sheet */
+#define ZOOM 1000
+
+static home_t *home;
+static lv_obj_t *plan;
+static void (*room_cb)(int);
+static int floor_i, next_floor, selected = -1, highlighted = -1;
+static int zoom, glow, shade = 100, slide;     /* animated: 0 to ZOOM, 0 to 100, 0 to 100, px */
+static float scale;
+static bool changing;           /* between floors: taps would land on the wrong one */
+static int ox, oy;
+
+static const floor_t *cur(void) { return &home->floors[floor_i]; }
+static void measure(void) {
+    int w = 0, h = 0;
+    const floor_t *f = cur();
+    for (int i = 0; i < f->wall_count; i++) {
+        rect_t q = f->walls[i];
+        if (q.x + q.w > w) w = q.x + q.w;
+        if (q.y + q.h > h) h = q.y + q.h;
+    }
+    float wide = (float)(PANEL_W - 56) / w, tall = (float)VIEW_H / h, small = (float)(OPEN_W - 32) / w;
+    if (wide > tall) wide = tall;
+    if (small > wide) small = wide;
+    float t = (float)zoom / ZOOM;
+    scale = wide + (small - wide) * t;
+    float view = PANEL_W + (OPEN_W - PANEL_W) * t;
+    ox = (int)((view - w * scale) / 2) + slide;
+    oy = VIEW_Y + (int)((VIEW_H - h * scale) / 2);
+}
+static int sx(int x) { return ox + (int)(x * scale + 0.5f); }
+static int sy(int y) { return oy + (int)(y * scale + 0.5f); }
+static uint32_t ink(uint32_t c) { return mix(C_BG, c, shade); }
+
+static void fill(lv_layer_t *l, int x1, int y1, int x2, int y2, uint32_t c) {
+    lv_draw_rect_dsc_t d; lv_draw_rect_dsc_init(&d);
+    d.bg_color = lv_color_hex(ink(c));
+    lv_area_t a = { x1, y1, x2 - 1, y2 - 1 };
+    lv_draw_rect(l, &d, &a);
+}
+static void line(lv_layer_t *l, int x1, int y1, int x2, int y2, uint32_t c, int w) {
+    lv_draw_line_dsc_t d; lv_draw_line_dsc_init(&d);
+    d.color = lv_color_hex(ink(c)); d.width = w; d.round_start = d.round_end = w > 2;
+    d.p1.x = x1; d.p1.y = y1; d.p2.x = x2; d.p2.y = y2;
+    lv_draw_line(l, &d);
+}
+static void arc(lv_layer_t *l, int x, int y, int r, int from, int to, uint32_t c, int w) {
+    lv_draw_arc_dsc_t d; lv_draw_arc_dsc_init(&d);
+    d.color = lv_color_hex(ink(c)); d.width = w; d.center.x = x; d.center.y = y;
+    d.radius = r; d.start_angle = from; d.end_angle = to;
+    lv_draw_arc(l, &d);
+}
+static void box(lv_layer_t *l, int x1, int y1, int x2, int y2, int radius, uint32_t c) {
+    lv_draw_rect_dsc_t d; lv_draw_rect_dsc_init(&d);
+    d.bg_opa = LV_OPA_TRANSP; d.border_color = lv_color_hex(ink(c)); d.border_width = 1; d.radius = radius;
+    lv_area_t a = { x1, y1, x2, y2 };
+    lv_draw_rect(l, &d, &a);
+}
+static void label(lv_layer_t *l, int cx, int y, const char *s, const lv_font_t *font, uint32_t c) {
+    lv_point_t size;
+    lv_text_get_size(&size, s, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_draw_label_dsc_t d; lv_draw_label_dsc_init(&d);
+    d.font = font; d.color = lv_color_hex(ink(c)); d.text = s; d.text_local = 1;
+    lv_area_t a = { cx - size.x / 2, y, cx - size.x / 2 + size.x, y + size.y };
+    lv_draw_label(l, &d, &a);
+}
+
+/* A lit room takes on the light's own brightness and warmth. */
+static uint32_t room_color(const room_t *r, int i) {
+    if (!r->shown) return 0x0C0C0D;
+    int warm = 50, level = room_light_level(r);
+    for (int k = 0; k < r->device_count; k++)
+        if (r->devices[k].on && r->devices[k].kind <= DEVICE_LAMP && r->devices[k].warmth != NONE) { warm = r->devices[k].warmth; break; }
+    uint32_t c = level ? mix(0x1C1C1E, mix(0xFFE9C8, 0xFF9A30, warm), 8 + level / 5) : 0x1C1C1E;
+    if (i == highlighted) c = mix(c, C_BLUE, glow * 26 / 100);
+    return c;
+}
+static bool in_hidden_room(const floor_t *f, shape_t s) {
+    int x = s.a, y = s.b;
+    if (s.kind == SHAPE_LINE) { x = (s.a + s.c) / 2; y = (s.b + s.d) / 2; }
+    else if (s.kind != SHAPE_CIRCLE) { x += s.c / 2; y += s.d / 2; }
+    for (int i = 0; i < f->room_count; i++)
+        for (int a = 0; a < f->rooms[i].areas && !f->rooms[i].shown; a++) {
+            rect_t q = f->rooms[i].area[a];
+            if (x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h) return true;
+        }
+    return false;
+}
+
+/* floor colour of the room a door swings into */
+static uint32_t color_at(const floor_t *f, int x, int y) {
+    for (int i = 0; i < f->room_count; i++)
+        for (int a = 0; a < f->rooms[i].areas; a++) {
+            rect_t q = f->rooms[i].area[a];
+            if (x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h) return room_color(&f->rooms[i], i);
+        }
+    return 0x1C1C1E;
+}
+
+static void draw(lv_event_t *e) {
+    lv_layer_t *l = lv_event_get_layer(e);
+    const floor_t *f = cur();
+    const uint32_t wall = 0xA1A1A6, thin = 0x737378;
+    measure();
+    for (int i = 0; i < f->room_count; i++)
+        for (int a = 0; a < f->rooms[i].areas; a++) {
+            rect_t q = f->rooms[i].area[a];
+            fill(l, sx(q.x), sy(q.y), sx(q.x + q.w), sy(q.y + q.h), room_color(&f->rooms[i], i));
+        }
+    for (int i = 0; i < f->furniture_count; i++) {
+        shape_t s = f->furniture[i];
+        if (in_hidden_room(f, s)) continue;
+        if (s.kind == SHAPE_LINE) line(l, sx(s.a), sy(s.b), sx(s.c), sy(s.d), thin, 1);
+        else if (s.kind == SHAPE_CIRCLE) arc(l, sx(s.a), sy(s.b), (int)(s.c * scale), 0, 360, thin, 1);
+        else box(l, sx(s.a), sy(s.b), sx(s.a + s.c), sy(s.b + s.d), s.kind == SHAPE_ROUND ? 6 : 1, thin);
+    }
+    for (int i = 0; i < f->wall_count; i++) {
+        rect_t q = f->walls[i];
+        fill(l, sx(q.x), sy(q.y), sx(q.x + q.w), sy(q.y + q.h), wall);
+    }
+    for (int i = 0; i < f->window_count; i++) {
+        rect_t q = f->windows[i];
+        int x1 = sx(q.x), y1 = sy(q.y), x2 = sx(q.x + q.w), y2 = sy(q.y + q.h);
+        fill(l, x1, y1, x2, y2, C_BG);
+        bool flat = q.w > q.h;
+        for (int k = 0; k < 3; k++) {
+            int p = flat ? y1 + (y2 - y1 - 1) * k / 2 : x1 + (x2 - x1 - 1) * k / 2;
+            if (flat) fill(l, x1, p, x2, p + 1, 0xD1D1D6); else fill(l, p, y1, p + 1, y2, 0xD1D1D6);
+        }
+    }
+    for (int i = 0; i < f->door_count; i++) {
+        door_t d = f->doors[i];
+        int r = (int)(d.r * scale), x = sx(d.hx), y = sy(d.hy), t = (int)(6 * scale) + 1;
+        uint32_t c = color_at(f, d.hx + (d.from == 180 ? -20 : 20), d.hy + (d.from == 0 ? 20 : -20));
+        if (d.from == 180) { fill(l, x - t, y - r, x + t + 3, y, c); line(l, x, y, x - r, y, wall, 2); }
+        else if (d.from == 0) { fill(l, x - t, y, x + t, y + r, c); line(l, x, y, x + r, y, wall, 2); }
+        else { fill(l, x, y - t, x + r, y + t, c); line(l, x, y, x, y - r, wall, 2); }
+        arc(l, x, y, r, d.from, d.to, 0x7C7C80, 1);
+    }
+    bool small = zoom > ZOOM / 2;
+    for (int i = 0; i < f->room_count; i++) {
+        const room_t *r = &f->rooms[i];
+        if (!r->shown) continue;
+        int cx = sx(r->label.x), cy = sy(r->label.y) - 6;
+        bool stale = room_stale(home, r);
+        if (r->heating) {
+            char t[16];
+            snprintf(t, sizeof t, "%.1f°", (double)r->temp);
+            label(l, cx, cy - (small ? 26 : 30), t, small ? &inter_18b : &inter_26b, stale ? C_MUTED : room_calling(r) ? C_ORANGE : C_TEXT);
+        } else cy -= 14;
+        label(l, cx, cy + (small ? -4 : 2), r->name, small ? &inter_15 : &inter_18, 0xC7C7CC);
+        if (room_light_on(r)) label(l, cx, cy + (small ? 14 : 26), I_BULB_ON, &icons_22, home->hub_connected ? C_YELLOW : C_MUTED);
+    }
+    if (highlighted >= 0 && highlighted < f->room_count && glow) {
+        const room_t *r = &f->rooms[highlighted];
+        for (int i = 0; i < r->points; i++) {
+            point_t a = r->outline[i], b = r->outline[(i + 1) % r->points];
+            line(l, sx(a.x), sy(a.y), sx(b.x), sy(b.y), mix(0x1C1C1E, C_BLUE, glow), 3);
+        }
+    }
+}
+
+static void ax_zoom(void *o, int32_t v) { zoom = v; lv_obj_invalidate(o); }
+static void ax_glow(void *o, int32_t v) { glow = v; lv_obj_invalidate(o); }
+static void ax_shade(void *o, int32_t v) { shade = v; slide = (100 - v) / 4 * (next_floor > floor_i ? -1 : 1); lv_obj_invalidate(o); }
+
+static void tapped(lv_event_t *e) {
+    (void)e;
+    if (changing) return;
+    lv_point_t p;
+    lv_indev_get_point(lv_indev_active(), &p);
+    measure();
+    room_cb(room_at(cur(), (int)((p.x - ox) / scale), (int)((p.y - oy) / scale)));
+}
+
+lv_obj_t *plan_create(lv_obj_t *parent, home_t *h, void (*on_room)(int)) {
+    home = h; room_cb = on_room;
+    plan = w_box(parent, 0, VIEW_Y - 4, PANEL_W, VIEW_H + 8, C_BG, 0);
+    lv_obj_add_flag(plan, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(plan, draw, LV_EVENT_DRAW_MAIN_END, NULL);
+    lv_obj_add_event_cb(plan, tapped, LV_EVENT_SHORT_CLICKED, NULL);
+    return plan;
+}
+void plan_select(int room) {
+    selected = room;
+    if (room >= 0) highlighted = room;
+    w_anim(plan, ax_glow, room >= 0 ? 30 : glow, room >= 0 ? 100 : 0, MS_FAST, 0, NULL);
+    plan_zoom(room >= 0);
+}
+void plan_zoom(bool in) {
+    int to = in ? ZOOM : 0;
+    if (zoom != to) w_anim(plan, ax_zoom, zoom, to, MS_MOVE, 0, NULL);
+}
+static void faded_in(lv_anim_t *a) { (void)a; changing = false; }
+static void faded_out(lv_anim_t *a) {
+    (void)a;
+    int old = floor_i;
+    floor_i = next_floor; highlighted = selected = -1; glow = 0;
+    next_floor = old;            /* the new floor arrives from the other side */
+    w_anim(plan, ax_shade, 0, 100, MS_FAST + 60, 0, faded_in);
+}
+void plan_floor(int floor, bool animate) {
+    if (!animate) { floor_i = next_floor = floor; lv_obj_invalidate(plan); return; }
+    next_floor = floor;
+    changing = true;
+    w_anim(plan, ax_shade, shade, 0, 110, 0, faded_out);
+}
+void plan_reveal(void) { next_floor = floor_i; w_anim(plan, ax_shade, 0, 100, 600, 0, NULL); }
+void plan_refresh(void) { lv_obj_invalidate(plan); }
