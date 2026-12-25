@@ -1,0 +1,418 @@
+{
+ "schemaVersion": "dinodia.v1",
+ "ok": true,
+ "home": {
+  "id": "home:sample",
+  "postcode": ""
+ },
+ "membership": {
+  "membershipId": "membership:panel",
+  "homeId": "home:sample",
+  "role": "TENANT",
+  "status": "ACTIVE",
+  "revision": 1
+ },
+ "areaAccess": [
+  {
+   "areaId": "area:hall"
+  },
+  {
+   "areaId": "area:living"
+  },
+  {
+   "areaId": "area:kitchen"
+  },
+  {
+   "areaId": "area:bed1"
+  },
+  {
+   "areaId": "area:bed2"
+  },
+  {
+   "areaId": "area:bed3"
+  },
+  {
+   "areaId": "area:bed4"
+  },
+  {
+   "areaId": "area:bath1"
+  },
+  {
+   "areaId": "area:bath2"
+  }
+ ],
+ "areaOverrides": [
+  {
+   "areaId": "area:hall",
+   "originalName": "Hallway",
+   "overrideName": null
+  },
+  {
+   "areaId": "area:living",
+   "originalName": "Living Room",
+   "overrideName": null
+  },
+  {
+   "areaId": "area:kitchen",
+   "originalName": "Kitchen",
+   "overrideName": null
+  },
+  {
+   "areaId": "area:bed1",
+   "originalName": "Bedroom 1",
+   "overrideName": null
+  },
+  {
+   "areaId": "area:bed2",
+   "originalName": "Bedroom 2",
+   "overrideName": null
+  },
+  {
+   "areaId": "area:bed3",
+   "originalName": "Bedroom 3",
+   "overrideName": null
+  },
+  {
+   "areaId": "area:bed4",
+   "originalName": "Bedroom 4",
+   "overrideName": null
+  },
+  {
+   "areaId": "area:bath1",
+   "originalName": "Bathroom",
+   "overrideName": null
+  },
+  {
+   "areaId": "area:bath2",
+   "originalName": "Ensuite",
+   "overrideName": null
+  }
+ ],
+ "deviceOverrides": [
+  {
+   "id": "row:living-l1",
+   "osDeviceId": "device:living-l1",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:living"
+   ],
+   "overrideName": "Ceiling light",
+   "customerLabel": "Lights",
+   "canManage": false
+  },
+  {
+   "id": "row:living-l2",
+   "osDeviceId": "device:living-l2",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:living"
+   ],
+   "overrideName": "Lamp",
+   "customerLabel": "Lights",
+   "canManage": false
+  },
+  {
+   "id": "row:living-r1",
+   "osDeviceId": "device:living-r1",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:living"
+   ],
+   "overrideName": "Radiator",
+   "customerLabel": "Radiators",
+   "canManage": false
+  },
+  {
+   "id": "row:kitchen-ceiling",
+   "osDeviceId": "device:kitchen-ceiling",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:kitchen"
+   ],
+   "overrideName": "Ceiling lights",
+   "customerLabel": "Lights",
+   "canManage": false
+  },
+  {
+   "id": "row:kitchen-counter",
+   "osDeviceId": "device:kitchen-counter",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:kitchen"
+   ],
+   "overrideName": "Counter lights",
+   "customerLabel": "Lights",
+   "canManage": false
+  },
+  {
+   "id": "row:kitchen-floor-lamp",
+   "osDeviceId": "device:kitchen-floor-lamp",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:kitchen"
+   ],
+   "overrideName": "Floor lamp",
+   "customerLabel": "Lights",
+   "canManage": false
+  },
+  {
+   "id": "row:kitchen-reading",
+   "osDeviceId": "device:kitchen-reading",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:kitchen"
+   ],
+   "overrideName": "Reading light",
+   "customerLabel": "Lights",
+   "canManage": false
+  },
+  {
+   "id": "row:kitchen-radiator",
+   "osDeviceId": "device:kitchen-radiator",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:kitchen"
+   ],
+   "overrideName": "Radiator",
+   "customerLabel": "Radiators",
+   "canManage": false
+  },
+  {
+   "id": "row:kitchen-k2",
+   "osDeviceId": "device:kitchen-k2",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:kitchen"
+   ],
+   "overrideName": "Boiler",
+   "customerLabel": "Boiler",
+   "canManage": false
+  },
+  {
+   "id": "row:bed1-b1",
+   "osDeviceId": "device:bed1-b1",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:bed1"
+   ],
+   "overrideName": "Radiator",
+   "customerLabel": "Radiators",
+   "canManage": false
+  },
+  {
+   "id": "row:bed1-b2",
+   "osDeviceId": "device:bed1-b2",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:bed1"
+   ],
+   "overrideName": "Bedside lamp",
+   "customerLabel": "Lights",
+   "canManage": false
+  },
+  {
+   "id": "row:bed2-b3",
+   "osDeviceId": "device:bed2-b3",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:bed2"
+   ],
+   "overrideName": "Radiator",
+   "customerLabel": "Radiators",
+   "canManage": false
+  },
+  {
+   "id": "row:bed3-b4",
+   "osDeviceId": "device:bed3-b4",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:bed3"
+   ],
+   "overrideName": "Radiator",
+   "customerLabel": "Radiators",
+   "canManage": false
+  },
+  {
+   "id": "row:hall-h1",
+   "osDeviceId": "device:hall-h1",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:hall"
+   ],
+   "overrideName": "Hall light",
+   "customerLabel": "Lights",
+   "canManage": false
+  },
+  {
+   "id": "row:hall-h2",
+   "osDeviceId": "device:hall-h2",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:hall"
+   ],
+   "overrideName": "Motion sensor",
+   "customerLabel": "Sensors",
+   "canManage": false
+  },
+  {
+   "id": "row:bath1-t1",
+   "osDeviceId": "device:bath1-t1",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:bath1"
+   ],
+   "overrideName": "Towel radiator",
+   "customerLabel": "Radiators",
+   "canManage": false
+  },
+  {
+   "id": "row:living-plug",
+   "osDeviceId": "device:living-plug",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:living"
+   ],
+   "overrideName": "Kettle plug",
+   "customerLabel": "Plug or switch",
+   "canManage": false
+  },
+  {
+   "id": "row:living-blind",
+   "osDeviceId": "device:living-blind",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:living"
+   ],
+   "overrideName": "Window blind",
+   "customerLabel": "Blinds",
+   "canManage": false
+  },
+  {
+   "id": "row:living-speaker",
+   "osDeviceId": "device:living-speaker",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:living"
+   ],
+   "overrideName": "Speaker",
+   "customerLabel": "Speakers",
+   "canManage": false
+  },
+  {
+   "id": "row:bed4-fan",
+   "osDeviceId": "device:bed4-fan",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:bed4"
+   ],
+   "overrideName": "Fan",
+   "customerLabel": "Plug or switch",
+   "canManage": false
+  },
+  {
+   "id": "row:bed4-lock",
+   "osDeviceId": "device:bed4-lock",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:bed4"
+   ],
+   "overrideName": "Front door",
+   "customerLabel": "Locks",
+   "canManage": false
+  },
+  {
+   "id": "row:bed4-climate",
+   "osDeviceId": "device:bed4-climate",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:bed4"
+   ],
+   "overrideName": "Room sensor",
+   "customerLabel": "Sensors",
+   "canManage": false
+  },
+  {
+   "id": "row:bath2-button",
+   "osDeviceId": "device:bath2-button",
+   "inventoryRevision": 1,
+   "descriptorRevision": 1,
+   "managementClass": "property_device",
+   "ownerMembershipId": null,
+   "areaIds": [
+    "area:bath2"
+   ],
+   "overrideName": "Extractor",
+   "customerLabel": "Plug or switch",
+   "canManage": false
+  }
+ ],
+ "panel": {
+  "boilerAutomatic": false
+ }
+}

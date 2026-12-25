@@ -3,12 +3,13 @@
 #ifndef MODEL_H
 #define MODEL_H
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 #include "store.h"
 
 #define LEVEL_MIN 1
 #define NONE (-1)              /* device has no such control */
-#define MAX_TILES 4
+#define MAX_TILES 8
 #define MAX_HEAT 3
 
 typedef struct { int x, y, w, h; } rect_t;
@@ -17,9 +18,14 @@ typedef struct { int hx, hy, r, from, to; } door_t;   /* hinge, width, arc in de
 typedef enum { SHAPE_RECT, SHAPE_ROUND, SHAPE_CIRCLE, SHAPE_LINE } shape_kind_t;
 typedef struct { shape_kind_t kind; int a, b, c, d; } shape_t;
 
-typedef enum { DEVICE_LIGHT, DEVICE_LAMP } device_kind_t;
+/* the app's device pictures (DinodiaDeviceSymbol.swift); heating with a target has its own card */
+typedef enum { DEVICE_LIGHT, DEVICE_LAMP, DEVICE_PLUG, DEVICE_FAN, DEVICE_BLIND, DEVICE_SPEAKER, DEVICE_SENSOR, DEVICE_LOCK,
+               DEVICE_BOILER, DEVICE_SWITCH, DEVICE_OTHER } device_kind_t;
 typedef struct {
     const char *name; device_kind_t kind;
+    bool has_power;            /* a tap switches it */
+    bool more;                 /* it has controls or readings a tap does not show */
+    char info[32];             /* the state in words, when it is not simply on or off */
     bool known;                /* the device has reported on or off */
     bool on;
     int age;                   /* minutes since that report, if it is no longer current; else 0 */
@@ -94,5 +100,10 @@ bool set_power(home_t *home, room_t *room, int device, bool on);
 bool set_level(home_t *home, room_t *room, int device, int level);
 bool set_warmth(home_t *home, room_t *room, int device, int warmth);
 bool set_target(home_t *home, room_t *room, int heat, float target);
+/* any other control, by its slot in the stored device; an option takes its index */
+bool set_control(home_t *home, room_t *room, int device, int slot, double value);
+const stored_device_t *device_data(const home_t *home, const device_t *device);
+bool device_locked(const home_t *home, const device_t *device);   /* a boiler relay under automatic control */
+void control_text(const control_t *c, char *out, size_t n);       /* its value in words */
 
 #endif

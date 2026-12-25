@@ -8,30 +8,44 @@
 static home_t *home;
 static void pass(int ms) { for (int t = 0; t < ms; t += 50) { hub_tick(50); home_tick(home, 50); } }
 
+static int find(const room_t *r, const char *name) {
+    for (int i = 0; i < r->device_count; i++) if (!strcmp(r->devices[i].name, name)) return i;
+    assert(!"no such device");
+    return -1;
+}
+/* the slot of a device's control with this label */
+static int slot(const device_t *d, const char *label) {
+    const stored_device_t *s = device_data(home, d);
+    for (int i = 0; i < SLOTS; i++) if (s->control[i].present && !strcmp(s->control[i].label, label)) return i;
+    assert(!"no such control");
+    return -1;
+}
+
 int main(int argc, char **argv) {
     home = sample_home();
     floor_t *ground = &home->floors[0], *first = &home->floors[1];
-    room_t *living = &ground->rooms[0], *kitchen = &ground->rooms[1], *bedroom = &ground->rooms[4], *study = &first->rooms[1];
+    /* ground: hall, living, kitchen, bathroom. first: four bedrooms, ensuite */
+    room_t *hall = &ground->rooms[0], *living = &ground->rooms[1], *kitchen = &ground->rooms[2], *bath = &ground->rooms[3];
     device_t *ceiling = &living->devices[0];
-    heat_t *radiator = &living->heat[0], *boiler = &kitchen->heat[1];
+    heat_t *radiator = &living->heat[0];
 
     /* nothing is shown before the Hub has spoken */
     assert(room_at(ground, 100, 200) == -1);
     assert(!home_snapshot(home, "{\"nonsense\":") && !home_snapshot(home, "{}") && !home->store.loaded);
     assert(hub_start(home, SAMPLE_DIR));
     if (argc > 1) hub_log(argv[1]);          /* for scripts/check_contract.cjs */
+    heat_t *boiler = &kitchen->heat[1];
 
-    assert(!strcmp(living->name, "Living room") && living->device_count == 2 && living->heat_count == 1);
+    /* the iOS app's sample flat */
+    assert(!strcmp(living->name, "Living Room") && living->device_count == 2 && living->heat_count == 1);
+    assert(!strcmp(kitchen->name, "Kitchen") && kitchen->device_count == 4 && kitchen->heat_count == 2);
     assert(ceiling->on && ceiling->level == 80 && ceiling->warmth == 40);
-    assert(radiator->temp == 20.5f && radiator->target == 21.5f && radiator->fresh && heat_calling(radiator));
-    assert(kitchen->heat_count == 2 && boiler->kind == HEAT_BOILER && kitchen->heat[0].kind == HEAT_RADIATOR);
-    assert(kitchen->devices[1].warmth == NONE && ground->rooms[2].devices[0].level == NONE);
-    assert(room_at(ground, 100, 200) == 0 && room_at(ground, 700, 250) == 4 && room_at(ground, -5, -5) == -1);
-
-    /* a room the Hub did not send cannot be seen, tapped or controlled */
-    room_t *lodger = &first->rooms[3];
-    assert(!lodger->shown && !lodger->device_count && room_at(first, 600, 200) == -1);
-    assert(!set_power(home, lodger, 0, false) && !set_target(home, lodger, 0, 21));
+    assert(radiator->temp == 21.4f && radiator->target == 22 && radiator->fresh && heat_calling(radiator));
+    assert(boiler->kind == HEAT_BOILER && kitchen->heat[0].kind == HEAT_RADIATOR);
+    assert(kitchen->devices[0].kind == DEVICE_LIGHT && kitchen->devices[0].level == NONE && kitchen->devices[find(kitchen, "Floor lamp")].kind == DEVICE_LAMP);
+    assert(hall->devices[find(hall, "Motion sensor")].kind == DEVICE_SENSOR && !hall->devices[find(hall, "Motion sensor")].has_power);
+    assert(first->rooms[1].heat[0].offline && first->rooms[3].device_count == 0 && !strcmp(bath->heat[0].name, "Towel radiator"));
+    assert(room_at(ground, 100, 200) == 1 && room_at(ground, -5, -5) == -1);
 
     /* a tap shows at once and is confirmed by the device's report */
     assert(set_level(home, living, 0, 30) && ceiling->level == 30 && ceiling->pending);
@@ -42,8 +56,8 @@ int main(int argc, char **argv) {
     int sent = hub_commands;
     assert(set_warmth(home, living, 0, 250) && ceiling->warmth == 100 && ceiling->on && hub_commands == sent + 2);
     pass(600); assert(ceiling->warmth == 100 && ceiling->on && !ceiling->pending);
-    assert(!set_level(home, &ground->rooms[2], 0, 50) && !set_power(home, living, 9, true));
-    assert(bedroom->devices[2].offline && !set_power(home, bedroom, 2, true));
+    assert(!set_level(home, kitchen, 0, 50) && !set_power(home, living, 9, true));
+    assert(!set_power(home, hall, find(hall, "Motion sensor"), true));
 
     /* a refused command goes back to what the device last said */
     hub_say_no(true);
@@ -62,8 +76,7 @@ int main(int argc, char **argv) {
     assert(boiler->target == 12 && !room_boiler_on(kitchen));
 
     /* boiler automatic: the Hub moves it, the panel cannot */
-    for (int r = 0; r < ground->room_count; r++) set_target(home, &ground->rooms[r], 0, 10);
-    for (int r = 0; r < 2; r++) set_target(home, &first->rooms[r], 0, 10);
+    for (int f = 0; f < 2; f++) for (int r = 0; r < home->floors[f].room_count; r++) set_target(home, &home->floors[f].rooms[r], 0, 5);
     pass(600);
     hub_automatic(true); pass(100);
     assert(home->boiler_automatic && boiler->target == 10 && !room_boiler_on(kitchen));
@@ -91,14 +104,15 @@ int main(int argc, char **argv) {
     assert(!home_event(home, "{\"code\":\"RESNAPSHOT_REQUIRED\"}") && home->store.needs_snapshot);
     pass(50); assert(!home->store.needs_snapshot);
 
-    /* a room taken away from this panel */
+    /* a room taken away from this panel cannot be seen, tapped or controlled */
     uint32_t layout = home->layout;
     hub_room("area:living", false);
-    assert(!living->shown && home->layout != layout && !set_power(home, living, 0, true));
+    assert(!living->shown && !living->device_count && home->layout != layout && room_at(ground, 100, 200) == -1);
+    assert(!set_power(home, living, 0, true) && !set_target(home, living, 0, 20));
     hub_room("area:living", true); assert(living->shown && home->layout == layout);
 
     /* old readings are not shown as current */
-    assert(!heat_stale(home, radiator) && heat_stale(home, &study->heat[0]) && study->heat[0].reading_age >= 75);
+    assert(!heat_stale(home, radiator) && heat_stale(home, &first->rooms[1].heat[0]) && first->rooms[1].heat[0].reading_age >= 120);
     for (int i = 0; i < 100; i++) home_tick(home, 5000);         /* silence for over 7 minutes */
     assert(!radiator->fresh && radiator->has_temp && radiator->reading_age >= 7 && ceiling->known && ceiling->age >= 7);
 
@@ -109,6 +123,31 @@ int main(int argc, char **argv) {
     assert(!set_power(home, living, 0, !on) && ceiling->on == on && !set_target(home, living, 0, 20) && !set_level(home, living, 0, 50));
     assert(hub_commands == sent);
     hub_connect(true); pass(50); assert(hub_commands == sent);
+
+    /* every other kind of device (not in the app's sample) */
+    home->store = (store_t){0};
+    hub_automatic(false);
+    assert(hub_start(home, SAMPLE_DIR "/all-types"));
+    if (argc > 1) hub_log(argv[1]);
+    room_t *bed4 = &first->rooms[3], *ensuite = &first->rooms[4];
+    int plug = find(living, "Kettle plug"), blind = find(living, "Window blind"), speaker = find(living, "Speaker");
+    int fan = find(bed4, "Fan"), lock = find(bed4, "Front door"), climate = find(bed4, "Room sensor"), extractor = find(ensuite, "Extractor");
+    assert(living->devices[plug].kind == DEVICE_PLUG && living->devices[blind].kind == DEVICE_BLIND && living->devices[speaker].kind == DEVICE_SPEAKER);
+    assert(bed4->devices[fan].kind == DEVICE_FAN && bed4->devices[lock].kind == DEVICE_LOCK && bed4->devices[climate].kind == DEVICE_SENSOR);
+    assert(!strcmp(living->devices[blind].info, "Open") && !strcmp(bed4->devices[lock].info, "Locked"));
+    assert(set_power(home, living, plug, true)); pass(600); assert(living->devices[plug].on);
+    assert(set_control(home, living, blind, ROLE_POSITION, 40)); pass(600); assert(!strcmp(living->devices[blind].info, "40% open"));
+    assert(set_control(home, living, speaker, ROLE_VOLUME, 55)); pass(600);
+    assert(control_value(&device_data(home, &living->devices[speaker])->control[ROLE_VOLUME]) == 55);
+    int speed = slot(&bed4->devices[fan], "Speed");
+    assert(set_control(home, bed4, fan, speed, 2) && !set_control(home, bed4, fan, speed, 3)); pass(600);
+    assert(control_value(&device_data(home, &bed4->devices[fan])->control[speed]) == 2);
+    /* a shared wall panel never unlocks a door */
+    sent = hub_commands;
+    assert(!bed4->devices[lock].has_power && !set_control(home, bed4, lock, slot(&bed4->devices[lock], "Lock"), 0) && hub_commands == sent);
+    int boost = slot(&ensuite->devices[extractor], "Boost");
+    assert(set_control(home, ensuite, extractor, boost, 0) && hub_commands == sent + 1); pass(600);
+    assert(!ensuite->devices[extractor].pending);
 
     puts("model tests passed");
     return 0;

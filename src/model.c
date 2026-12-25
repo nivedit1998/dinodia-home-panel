@@ -1,5 +1,6 @@
 #include <ctype.h>
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 #include "model.h"
 
@@ -9,7 +10,7 @@ int room_light_level(const room_t *room) {
     int best = 0;
     for (int i = 0; i < room->device_count; i++) {
         const device_t *d = &room->devices[i];
-        if (!d->on || d->offline) continue;
+        if (!d->on || d->offline || d->kind > DEVICE_LAMP) continue;
         int level = d->level == NONE ? 100 : d->level;
         if (level > best) best = level;
     }
@@ -32,7 +33,10 @@ static bool any_calling(const room_t *room, heat_kind_t kind) {
     return false;
 }
 bool room_calling(const room_t *room) { return any_calling(room, HEAT_RADIATOR); }
-bool room_boiler_on(const room_t *room) { return any_calling(room, HEAT_BOILER); }
+bool room_boiler_on(const room_t *room) {
+    for (int i = 0; i < room->device_count; i++) if (room->devices[i].kind == DEVICE_BOILER && room->devices[i].on) return true;
+    return any_calling(room, HEAT_BOILER);
+}
 
 int room_at(const floor_t *floor, int x, int y) {
     for (int i = 0; i < floor->room_count; i++) {
@@ -76,16 +80,72 @@ static void add_heat(home_t *home, room_t *room, int source) {
         .demand = demand->known ? demand->value != 0 : NONE };
     h->reading_age = age_of(&home->store, ambient);
 }
-static void add_light(home_t *home, room_t *room, int source) {
+void control_text(const control_t *c, char *out, size_t n) {
+    double v = control_value(c);
+    if (c->kind == VAL_ACTION) snprintf(out, n, c->waiting ? "Running" : "Run");
+    else if (!c->known && !c->waiting) snprintf(out, n, "Unknown");
+    else if (c->secure && c->kind == VAL_BOOL) snprintf(out, n, v ? "Locked" : "Unlocked");
+    else if (c->kind == VAL_BOOL) snprintf(out, n, v ? "On" : "Off");
+    else if (c->kind == VAL_OPTION) snprintf(out, n, "%s", v >= 0 && v < c->option_count ? c->option[(int)v].label : "Unknown");
+    else snprintf(out, n, "%.*f%s%s", fabs(v - round(v)) < 1e-9 ? 0 : 1, v, !c->unit[0] || !strcmp(c->unit, "%") || !strncmp(c->unit, "\u00b0", 2) ? "" : " ", c->unit);
+}
+static device_kind_t kind_of(const stored_device_t *d) {
+    const control_t *c = d->control;
+    bool secure = false;
+    for (int i = 0; i < SLOTS; i++) secure |= c[i].present && c[i].secure;
+    bool boiler = mentions(d->label, "boiler") || mentions(d->name, "boiler");
+    if (d->produces_heat) return DEVICE_BOILER;
+    if (c[ROLE_BRIGHTNESS].present || c[ROLE_COLOR].present)
+        return mentions(d->name, "lamp") || mentions(d->name, "bedside") ? DEVICE_LAMP : DEVICE_LIGHT;
+    if (secure) return DEVICE_LOCK;
+    if (c[ROLE_POSITION].present) return DEVICE_BLIND;
+    if (c[ROLE_VOLUME].present) return DEVICE_SPEAKER;
+    if (c[ROLE_AMBIENT].present) return DEVICE_SENSOR;
+    if (c[ROLE_POWER].present) {            /* a plain on/off device: its name says what it switches */
+        if (mentions(d->name, "lamp")) return DEVICE_LAMP;
+        if (mentions(d->name, "light") || mentions(d->label, "light") || mentions(d->name, "bulb")) return DEVICE_LIGHT;
+        if (mentions(d->name, "plug") || mentions(d->name, "socket") || mentions(d->name, "outlet")) return DEVICE_PLUG;
+        if (mentions(d->name, "fan") || mentions(d->name, "extractor")) return DEVICE_FAN;
+        if (boiler || mentions(d->name, "heater") || mentions(d->name, "heating")) return DEVICE_BOILER;
+        return DEVICE_SWITCH;
+    }
+    for (int i = ROLE_NAMED; i < SLOTS; i++) if (c[i].present) return c[i].writable ? DEVICE_OTHER : DEVICE_SENSOR;
+    return DEVICE_OTHER;
+}
+static void add_device(home_t *home, room_t *room, int source) {
     if (room->device_count == MAX_TILES) return;
     const stored_device_t *d = &home->store.device[source];
     const control_t *power = &d->control[ROLE_POWER], *level = &d->control[ROLE_BRIGHTNESS], *color = &d->control[ROLE_COLOR];
+    const control_t *shown = NULL;                     /* what stands for a device with no power switch */
+    int controls = 0;
+    bool waiting = false;
+    for (int i = 0; i < SLOTS; i++) {
+        const control_t *c = &d->control[i];
+        if (!c->present) continue;
+        controls++;
+        waiting |= c->waiting;
+        if (!shown && c->kind != VAL_ACTION) shown = c;
+    }
+    if (d->control[ROLE_POSITION].present) shown = &d->control[ROLE_POSITION];
     device_t *l = &room->devices[room->device_count++];
-    *l = (device_t){ .name = d->name, .source = source, .offline = d->offline || !d->installed,
-        .kind = mentions(d->name, "lamp") || mentions(d->name, "bedside") ? DEVICE_LAMP : DEVICE_LIGHT,
-        .known = power->known || power->waiting, .on = (power->known || power->waiting) && control_value(power) != 0,
-        .age = power->fresh || power->waiting ? 0 : age_of(&home->store, power),
-        .level = NONE, .warmth = NONE, .pending = power->waiting || level->waiting || color->waiting };
+    *l = (device_t){ .name = d->name, .source = source, .offline = d->offline || !d->installed, .kind = kind_of(d),
+        .has_power = power->present && power->writable, .level = NONE, .warmth = NONE, .pending = waiting };
+    const control_t *main = power->present ? power : shown;
+    if (main) {
+        l->known = main->known || main->waiting;
+        l->on = power->present && l->known && control_value(power) != 0;
+        l->age = main->fresh || main->waiting ? 0 : age_of(&home->store, main);
+    }
+    l->more = controls > (power->present ? 1 : 0);
+    if (!power->present && shown) {
+        control_text(shown, l->info, sizeof l->info);
+        if (l->kind == DEVICE_BLIND && l->known) {
+            int open = (int)lround(control_value(shown));
+            if (open <= 0) snprintf(l->info, sizeof l->info, "Closed");
+            else if (open >= 100) snprintf(l->info, sizeof l->info, "Open");
+            else snprintf(l->info, sizeof l->info, "%d%% open", open);
+        }
+    }
     if (level->writable) {
         l->level = percent(level, control_value(level));
         if (l->level < LEVEL_MIN) l->level = LEVEL_MIN;
@@ -120,13 +180,10 @@ static void arrange(home_t *home) {
                 const stored_device_t *d = &s->device[i];
                 if (strcmp(d->area_id, room->area_id)) continue;
                 const control_t *c = d->control;
-                bool light = c[ROLE_POWER].present && (c[ROLE_BRIGHTNESS].present || c[ROLE_COLOR].present
-                    || mentions(d->label, "light") || mentions(d->name, "light") || mentions(d->name, "lamp"));
                 if (c[ROLE_TARGET].present && c[ROLE_TARGET].ranged) add_heat(home, room, i);
-                else if (light) add_light(home, room, i);
-                else continue;
+                else add_device(home, room, i);
                 layout = mix_in(layout, d->id);
-                layout = (layout ^ (uint32_t)(c[ROLE_BRIGHTNESS].writable * 2 + c[ROLE_COLOR].writable)) * 16777619u;
+                for (int k = 0; k < SLOTS; k++) layout = (layout ^ (uint32_t)(c[k].present * 2 + c[k].writable)) * 16777619u;
                 layout = mix_in(layout, d->label);
             }
         }
@@ -161,15 +218,17 @@ static device_t *allowed(home_t *home, room_t *room, int i) {
     return room->devices[i].offline ? 0 : &room->devices[i];
 }
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
-static bool send(home_t *home, int source, role_t role, double value) {
-    bool ok = store_command(&home->store, &home->store.device[source], role, value);
+const stored_device_t *device_data(const home_t *home, const device_t *d) { return &home->store.device[d->source]; }
+bool device_locked(const home_t *home, const device_t *d) { return d->kind == DEVICE_BOILER && home->boiler_automatic; }
+static bool send(home_t *home, int source, int slot, double value) {
+    bool ok = store_command(&home->store, &home->store.device[source], slot, value);
     arrange(home);
     return ok;
 }
 
 bool set_power(home_t *home, room_t *room, int i, bool on) {
     device_t *d = allowed(home, room, i);
-    return d && send(home, d->source, ROLE_POWER, on);
+    return d && d->has_power && !device_locked(home, d) && send(home, d->source, ROLE_POWER, on);
 }
 bool set_level(home_t *home, room_t *room, int i, int level) {
     device_t *d = allowed(home, room, i);
@@ -195,4 +254,9 @@ bool set_target(home_t *home, room_t *room, int i, float target) {
     heat_t *h = &room->heat[i];
     if (h->offline || heat_locked(home, h) || target < h->min || target > h->max) return false;
     return send(home, h->source, ROLE_TARGET, target);
+}
+bool set_control(home_t *home, room_t *room, int i, int slot, double value) {
+    device_t *d = allowed(home, room, i);
+    if (!d || slot < 0 || slot >= SLOTS || device_locked(home, d)) return false;
+    return send(home, d->source, slot, value);
 }

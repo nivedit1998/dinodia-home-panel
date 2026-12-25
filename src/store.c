@@ -5,8 +5,8 @@
 #include "store.h"
 #include "cJSON.h"
 
-static const char *const roles[ROLE_COUNT] =
-    { "power", "brightness", "color", "target_temperature", "ambient_temperature", "active_heat_demand" };
+static const char *const roles[ROLE_NAMED] =
+    { "power", "brightness", "color", "target_temperature", "ambient_temperature", "active_heat_demand", "opening_percentage", "volume" };
 
 static const cJSON *get(const cJSON *o, const char *k) { return cJSON_GetObjectItemCaseSensitive(o, k); }
 static const char *text(const cJSON *o, const char *k) { const cJSON *v = get(o, k); return cJSON_IsString(v) ? v->valuestring : NULL; }
@@ -53,6 +53,17 @@ static bool as_value(const cJSON *v, double *out) {
     for (size_t i = 0; i < sizeof off / sizeof *off; i++) if (same(v->valuestring, off[i])) { *out = 0; return true; }
     return false;
 }
+static bool as_control_value(const control_t *c, const cJSON *v, double *out) {
+    if (c->kind != VAL_OPTION) return as_value(v, out);
+    for (int i = 0; cJSON_IsString(v) && i < c->option_count; i++)
+        if (same(v->valuestring, c->option[i].value)) {
+            const char *on[] = { "heat", "heating" };          /* heat demand reads as 1 or 0 */
+            *out = i;
+            if (c->option_count == 2 && same(c->option[0].value, "idle")) *out = same(v->valuestring, on[0]) || same(v->valuestring, on[1]);
+            return true;
+        }
+    return false;
+}
 static bool close_to(double a, double b) { return fabs(a - b) < 1e-6; }
 
 static stored_device_t *find_device(store_t *s, const char *id) {
@@ -60,10 +71,36 @@ static stored_device_t *find_device(store_t *s, const char *id) {
     return NULL;
 }
 static control_t *find_control(stored_device_t *d, const char *id) {
-    for (int r = 0; r < ROLE_COUNT; r++) if (d->control[r].present && same(d->control[r].id, id)) return &d->control[r];
+    for (int r = 0; r < SLOTS; r++) if (d->control[r].present && same(d->control[r].id, id)) return &d->control[r];
     return NULL;
 }
 static bool fresh_now(const store_t *s, const control_t *c) { return c->known && c->valid_until_ms > s->now_ms; }
+
+static void read_control(const cJSON *c, int slot, control_t *k) {
+    memset(k, 0, sizeof *k);
+    if (!copy_id(k->id, text(c, "controlId"))) return;
+    const char *type = text(c, "valueType"), *role = text(c, "semanticRole");
+    const cJSON *limits = get(c, "constraints"), *o;
+    k->present = true;
+    k->sort = (int)number(c, "sortOrder", 0);
+    k->kind = same(type, "boolean") ? VAL_BOOL : same(type, "number") ? VAL_NUMBER : same(type, "option") ? VAL_OPTION : VAL_ACTION;
+    snprintf(k->label, sizeof k->label, "%.47s", text(c, "label") ? text(c, "label") : "");
+    snprintf(k->unit, sizeof k->unit, "%.7s", text(limits, "unit") ? text(limits, "unit") : "");
+    cJSON_ArrayForEach(o, get(limits, "options")) {
+        const char *value = text(o, "value"), *label = text(o, "label");
+        if (k->option_count == MAX_OPTIONS || !value || strlen(value) >= sizeof k->option[0].value) continue;
+        strcpy(k->option[k->option_count].value, value);
+        snprintf(k->option[k->option_count++].label, sizeof k->option[0].label, "%.23s", label ? label : value);
+    }
+    k->min = number(limits, "minimum", 0); k->max = number(limits, "maximum", 0);
+    k->ranged = cJSON_IsNumber(get(limits, "minimum")) && cJSON_IsNumber(get(limits, "maximum")) && k->min < k->max;
+    k->step = number(limits, "step", slot == ROLE_TARGET ? 0.5 : 1);
+    if (k->step <= 0) k->step = 1;
+    k->kelvin = same(k->unit, "K");
+    k->secure = same(text(c, "stepUpPolicy"), "required") || same(role, "security_lock") || same(role, "lock_state");
+    k->writable = yes(c, "writable") && !k->secure && !text(c, "unsupportedReason") && !same(text(c, "interactionKind"), "read_only")
+               && (k->kind != VAL_NUMBER || k->ranged) && (k->kind != VAL_OPTION || k->option_count);
+}
 
 static bool read_device(const cJSON *j, stored_device_t *d) {
     const cJSON *areas = get(j, "areaIds"), *c;
@@ -74,27 +111,20 @@ static bool read_device(const cJSON *j, stored_device_t *d) {
     copy_name(d->name, d->label);
     d->installed = same(life, "installed");
     d->revision = (int)number(j, "descriptorRevision", 0);
+    int extras = 0;
     cJSON_ArrayForEach(c, get(j, "controls")) {
-        for (int r = 0; r < ROLE_COUNT; r++) {
-            if (!same(text(c, "semanticRole"), roles[r]) || !yes(c, "readable")) continue;
-            const char *type = text(c, "valueType");
+        const char *type = text(c, "valueType"), *role = text(c, "semanticRole");
+        if (!yes(c, "readable") || same(type, "text")) continue;      /* free text is left to the phone */
+        if (same(role, "active_heat_production")) d->produces_heat = true;
+        int slot = SLOTS;
+        for (int r = 0; r < ROLE_NAMED; r++) {
             bool wants_bool = r == ROLE_POWER, wants_number = r != ROLE_POWER && r != ROLE_DEMAND;
-            if ((wants_bool && !same(type, "boolean")) || (wants_number && !same(type, "number"))) continue;
-            control_t *k = &d->control[r];
-            int sort = (int)number(c, "sortOrder", 0);
-            if (k->present && k->sort <= sort) continue;
-            memset(k, 0, sizeof *k);
-            if (!copy_id(k->id, text(c, "controlId"))) continue;
-            const cJSON *limits = get(c, "constraints");
-            k->present = true; k->sort = sort;
-            k->min = number(limits, "minimum", 0); k->max = number(limits, "maximum", 0);
-            k->ranged = cJSON_IsNumber(get(limits, "minimum")) && cJSON_IsNumber(get(limits, "maximum")) && k->min < k->max;
-            k->step = number(limits, "step", r == ROLE_TARGET ? 0.5 : 1);
-            if (k->step <= 0) k->step = 1;
-            k->kelvin = same(text(limits, "unit"), "K");
-            k->writable = yes(c, "writable") && same(text(c, "stepUpPolicy"), "none") && !text(c, "unsupportedReason")
-                       && !same(text(c, "interactionKind"), "read_only") && (r == ROLE_POWER || k->ranged);
+            if ((same(role, roles[r]) || (r == ROLE_POSITION && same(role, "position")))
+                && !(wants_bool && !same(type, "boolean")) && !(wants_number && !same(type, "number")) && !d->control[r].present) slot = r;
         }
+        if (slot == SLOTS) { if (extras == MAX_EXTRA) continue; slot = ROLE_NAMED + extras; }
+        read_control(c, slot, &d->control[slot]);
+        if (slot >= ROLE_NAMED && d->control[slot].present) extras++;
     }
     return true;
 }
@@ -104,17 +134,17 @@ static bool read_state(store_t *s, const cJSON *j) {
     if (!d || !same(text(j, "homeId"), s->home_id) || (int)number(j, "descriptorRevision", -1) != d->revision) return false;
     d->offline = same(text(j, "deviceAvailability"), "offline");
     control_t *c = find_control(d, text(j, "controlId"));
-    if (!c) return true;                               /* a control this version does not use */
+    if (!c) return true;                               /* a control the panel does not show */
     int64_t revision = (int64_t)number(j, "revision", 0);
     if (c->known && revision < c->revision) return true;
     double v;
     const cJSON *last = get(j, "lastReported");
-    if (as_value(get(j, "value"), &v)) {
+    if (as_control_value(c, get(j, "value"), &v)) {
         c->value = v; c->known = true;
         c->observed_ms = when(text(j, "observedAt"));
         c->valid_until_ms = same(text(j, "quality"), "fresh") ? when(text(j, "validUntil")) : 0;
     } else {                                           /* no current value: keep the last one, marked old */
-        if (as_value(get(last, "value"), &v)) { c->value = v; c->known = true; c->observed_ms = when(text(last, "observedAt")); }
+        if (as_control_value(c, get(last, "value"), &v)) { c->value = v; c->known = true; c->observed_ms = when(text(last, "observedAt")); }
         c->valid_until_ms = 0;
     }
     c->revision = revision;
@@ -161,7 +191,7 @@ bool store_snapshot(store_t *s, const char *json) {
         cJSON_ArrayForEach(j, get(data, "states")) read_state(n, j);
         for (int i = 0; i < n->device_count; i++) {     /* requests still in flight survive a re-read */
             stored_device_t *was = find_device(s, n->device[i].id);
-            for (int r = 0; was && r < ROLE_COUNT; r++) {
+            for (int r = 0; was && r < SLOTS; r++) {
                 control_t *o = &was->control[r], *c = &n->device[i].control[r];
                 if (!o->waiting || !c->present || !same(o->id, c->id)) continue;
                 if (c->known && close_to(c->value, o->wanted) && c->revision > o->revision_at_send) continue;
@@ -186,12 +216,13 @@ bool store_snapshot(store_t *s, const char *json) {
 static void read_result(store_t *s, const cJSON *j) {
     const char *id = text(j, "commandId"), *status = text(j, "status");
     for (int i = 0; i < s->device_count; i++)
-        for (int r = 0; r < ROLE_COUNT; r++) {
+        for (int r = 0; r < SLOTS; r++) {
             control_t *c = &s->device[i].control[r];
             if (!c->waiting || !same(c->command_id, id)) continue;
             if (same(status, "applied")) {
                 c->applied = true;
-                if (c->known && close_to(c->value, c->wanted)) c->waiting = false;
+                if (c->kind == VAL_ACTION) c->waiting = false;
+                else if (c->known && close_to(c->value, c->wanted)) c->waiting = false;
             } else if (!same(status, "accepted")) c->waiting = false;   /* failed: show what the device reports */
         }
 }
@@ -256,15 +287,16 @@ static void make_id(char out[40]) {
              (unsigned)((c >> 16 & 0x3FFF) | 0x8000), (unsigned)(c & 0xFFFF), (unsigned)d);
 }
 
-bool store_command(store_t *s, stored_device_t *d, role_t role, double value) {
-    control_t *c = &d->control[role];
+bool store_command(store_t *s, stored_device_t *d, int slot, double value) {
+    control_t *c = &d->control[slot];
     if (!s->loaded || !s->membership_id[0] || !d->installed || d->offline || !c->present || !c->writable) return false;
-    if (role != ROLE_POWER) {                          /* the Hub refuses values off the control's own grid */
+    if (c->kind == VAL_NUMBER) {                       /* the Hub refuses values off the control's own grid */
         value = value < c->min ? c->min : value > c->max ? c->max : value;
         value = c->min + round((value - c->min) / c->step) * c->step;
         if (value > c->max + 1e-9) value -= c->step;
         value = round(value * 1e6) / 1e6;
     }
+    if (c->kind == VAL_OPTION && (value < 0 || value >= c->option_count)) return false;
     char id[40], key[40], at[32];
     make_id(id); make_id(key); stamp(s->now_ms, at);
     cJSON *j = cJSON_CreateObject();
@@ -274,12 +306,15 @@ bool store_command(store_t *s, stored_device_t *d, role_t role, double value) {
     cJSON_AddStringToObject(j, "deviceId", d->id);
     cJSON_AddStringToObject(j, "controlId", c->id);
     cJSON_AddNumberToObject(j, "descriptorRevision", d->revision);
-    if (role == ROLE_POWER) cJSON_AddBoolToObject(j, "value", value != 0); else cJSON_AddNumberToObject(j, "value", value);
+    if (c->kind == VAL_BOOL) cJSON_AddBoolToObject(j, "value", value != 0);
+    else if (c->kind == VAL_OPTION) cJSON_AddStringToObject(j, "value", c->option[(int)value].value);
+    else if (c->kind == VAL_ACTION) cJSON_AddNullToObject(j, "value");
+    else cJSON_AddNumberToObject(j, "value", value);
     cJSON_AddStringToObject(j, "issuedAt", at);
     cJSON_AddStringToObject(j, "idempotencyKey", key);
     char *json = cJSON_PrintUnformatted(j);
     cJSON_Delete(j);
-    c->waiting = true; c->applied = false; c->wanted = value; c->wait_ms = COMMAND_WAIT_MS;
+    c->waiting = true; c->applied = false; c->wanted = value; c->wait_ms = c->kind == VAL_ACTION ? 1500 : COMMAND_WAIT_MS;
     c->revision_at_send = c->revision;
     strcpy(c->command_id, id);
     bool sent = json && s->send && s->send(json);
@@ -292,7 +327,7 @@ bool store_tick(store_t *s, int ms) {
     bool changed = (s->now_ms + ms) / 60000 != s->now_ms / 60000;   /* ages move on */
     s->now_ms += ms;
     for (int i = 0; i < s->device_count; i++)
-        for (int r = 0; r < ROLE_COUNT; r++) {
+        for (int r = 0; r < SLOTS; r++) {
             control_t *c = &s->device[i].control[r];
             bool fresh = fresh_now(s, c);
             if (fresh != c->fresh) { c->fresh = fresh; changed = true; }

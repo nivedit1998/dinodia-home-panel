@@ -21,12 +21,28 @@ static lv_obj_t *sheet, *list, *detail;
 /* room page */
 static lv_obj_t *title, *tab[3];
 static lv_obj_t *dial, *dial_target, *dial_now, *dial_flame, *dial_step[2];
-static struct { lv_obj_t *box, *ring, *icon, *name, *state, *more, *dot; } tile[4];
+static struct { lv_obj_t *box, *ring, *icon, *name, *state, *more, *dot; } tile[MAX_TILES];
+/* one card per control on the page for devices that are not dimmable lights */
+static struct { lv_obj_t *value, *key, *option[MAX_OPTIONS]; } row[SLOTS];
 /* detail page */
 static lv_obj_t *big_text, *big_slider, *big_name, *big_extra[4], *big_power;
 
 static bool usable(const device_t *d) { return home->hub_connected && !d->offline; }
-static const char *icon_of(const device_t *d) { return d->kind == DEVICE_LAMP ? I_LAMP : d->on ? I_BULB_ON : I_BULB; }
+static const char *icon_of(const device_t *d) {
+    switch (d->kind) {
+        case DEVICE_LAMP: return I_LAMP;
+        case DEVICE_LIGHT: return d->on ? I_BULB_ON : I_BULB;
+        case DEVICE_PLUG: return I_PLUG;
+        case DEVICE_FAN: return I_FAN;
+        case DEVICE_BLIND: return I_BLIND;
+        case DEVICE_SPEAKER: return I_SPEAKER;
+        case DEVICE_SENSOR: return I_SENSOR;
+        case DEVICE_LOCK: return strcmp(d->info, "Unlocked") ? I_LOCK : I_UNLOCK;
+        case DEVICE_BOILER: return I_FLAME;
+        case DEVICE_SWITCH: return I_POWER;
+        default: return I_DEVICE;
+    }
+}
 static void ago(int minutes, char *out, size_t n) {
     if (minutes < 60) snprintf(out, n, " · %d min ago", minutes);
     else if (minutes < 24 * 60) snprintf(out, n, " · %dh ago", minutes / 60);
@@ -34,8 +50,8 @@ static void ago(int minutes, char *out, size_t n) {
 }
 static void state_of(const device_t *d, char *out, size_t n) {
     if (d->offline) { snprintf(out, n, "No response"); return; }
-    if (!d->known) { snprintf(out, n, "Unknown"); return; }
-    int used = !d->on ? snprintf(out, n, "Off") : d->level != NONE ? snprintf(out, n, "%d%%", d->level) : snprintf(out, n, "On");
+    if (!d->known && d->has_power) { snprintf(out, n, "Unknown"); return; }
+    int used = !d->has_power ? snprintf(out, n, "%s", d->info) : !d->on ? snprintf(out, n, "Off") : d->level != NONE ? snprintf(out, n, "%d%%", d->level) : snprintf(out, n, "On");
     if (d->age && used > 0 && (size_t)used < n) ago(d->age, out + used, n - (size_t)used);
 }
 static void one_line(lv_obj_t *l, int width) {
@@ -71,6 +87,7 @@ static void show_target(float target) {
     show(dial_flame, calling && home->hub_connected);
 }
 
+static void rows_sync(const device_t *d);
 void sheet_sync(void) {
     if (!open || !room || syncing) return;
     syncing = true;
@@ -116,10 +133,12 @@ void sheet_sync(void) {
         put(tile[i].state, t);
         tint(tile[i].state, on ? 0x6C6C70 : d->offline ? 0xFF8A80 : C_MUTED);
         if (tile[i].more) tint(lv_obj_get_child(tile[i].more, 0), on ? 0x8E8E93 : C_MUTED);
-        w_enable(tile[i].box, usable(d));
+        /* a reading stays readable when a boiler is automatic; only its switch is refused */
+        w_enable(tile[i].box, usable(d) || (!d->offline && !d->has_power));
         show(tile[i].dot, d->pending);
     }
-    if (detail && device >= 0) {
+    if (detail && device >= 0 && !big_slider) rows_sync(&room->devices[device]);
+    if (detail && device >= 0 && big_slider) {
         const device_t *d = &room->devices[device];
         char t[32];
         state_of(d, t, sizeof t);
@@ -158,6 +177,90 @@ static void on_big(lv_event_t *e) {
 }
 static void on_power(lv_event_t *e) { (void)e; set_power(home, room, device, !room->devices[device].on); changed(); }
 static void on_warmth(lv_event_t *e) { set_warmth(home, room, device, (int)(intptr_t)lv_event_get_user_data(e)); changed(); }
+static void rows_sync(const device_t *d) {
+    const stored_device_t *data = device_data(home, d);
+    put_name(big_name, d->name);
+    bool can = usable(d) && !device_locked(home, d);
+    for (int i = 0; i < SLOTS; i++) {
+        const control_t *c = &data->control[i];
+        if (!row[i].value) continue;
+        char t[40];
+        if (c->secure) { control_text(c, t, sizeof t - 16); strcat(t, " · use app"); }
+        else control_text(c, t, sizeof t);
+        put(row[i].value, c->kind == VAL_ACTION ? "" : t);
+        if (!row[i].key && !row[i].option[0]) continue;
+        double v = control_value(c);
+        if (c->kind == VAL_NUMBER) {
+            if (!lv_obj_has_state(row[i].key, LV_STATE_PRESSED)) lv_slider_set_value(row[i].key, (int)((v - c->min) / c->step + 0.5), LV_ANIM_OFF);
+        } else if (c->kind == VAL_BOOL) paint(row[i].key, v && (c->known || c->waiting) ? 0xFFB340 : C_KEY);
+        if (row[i].key) w_enable(row[i].key, can);
+        for (int k = 0; k < c->option_count && row[i].option[k]; k++) {
+            paint(row[i].option[k], (c->known || c->waiting) && (int)v == k ? C_BLUE : C_KEY);
+            w_enable(row[i].option[k], can);
+        }
+    }
+}
+static void on_row(lv_event_t *e) {
+    if (syncing) return;
+    int code = (int)(intptr_t)lv_event_get_user_data(e), slot = code & 0xFF, option = code >> 8;
+    const control_t *c = &device_data(home, &room->devices[device])->control[slot];
+    double v = c->kind == VAL_NUMBER ? c->min + lv_slider_get_value(row[slot].key) * c->step
+             : c->kind == VAL_OPTION ? option : c->kind == VAL_BOOL ? !(control_value(c) != 0) : 0;
+    set_control(home, room, device, slot, v);
+    changed();
+}
+static void rows_build(const device_t *d) {
+    const stored_device_t *data = device_data(home, d);
+    lv_obj_t *area = w_box(detail, 0, 74, W, H - 102, C_CARD, 0);
+    lv_obj_add_flag(area, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(area, LV_DIR_VER);
+    int y = 0;
+    for (int i = 0; i < SLOTS; i++) {
+        const control_t *c = &data->control[i];
+        if (!c->present) continue;
+        int inner = W - 2 * PAD - 32;
+        int options = c->writable && c->kind == VAL_OPTION ? c->option_count : 0;
+        int h = !c->writable ? 56 : c->kind == VAL_NUMBER ? 104 : options ? 56 + 48 * ((options + 2) / 3) : 68;
+        lv_obj_t *card = w_box(area, PAD, y, W - 2 * PAD, h, C_RAISED, 18);
+        y += h + 8;
+        lv_obj_t *label = w_text(card, "", &inter_18, C_TEXT);
+        one_line(label, 170);
+        lv_label_set_text(label, c->label);
+        lv_obj_set_pos(label, 16, c->writable && c->kind != VAL_NUMBER && !options ? 24 : 18);
+        row[i].value = w_text(card, "", &inter_18, C_MUTED);
+        lv_obj_align(row[i].value, LV_ALIGN_TOP_RIGHT, -16 - (c->writable && c->kind != VAL_NUMBER && !options ? 68 : 0),
+                     c->writable && c->kind != VAL_NUMBER && !options ? 24 : 18);
+        if (!c->writable) continue;
+        if (c->kind == VAL_NUMBER) {
+            lv_obj_t *s = row[i].key = lv_slider_create(card);
+            lv_obj_remove_style_all(s);
+            lv_obj_set_size(s, inner, 40);
+            lv_obj_set_pos(s, 16, 52);
+            lv_slider_set_range(s, 0, (int)((c->max - c->min) / c->step + 0.5));
+            for (int part = 0; part < 2; part++) {
+                lv_style_selector_t q = part ? LV_PART_INDICATOR : LV_PART_MAIN;
+                lv_obj_set_style_radius(s, 16, q);
+                lv_obj_set_style_bg_opa(s, LV_OPA_COVER, q);
+                lv_obj_set_style_bg_color(s, lv_color_hex(part ? 0xF2F2F7 : C_KEY), q);
+            }
+            lv_obj_remove_flag(s, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
+            lv_obj_add_event_cb(s, on_row, LV_EVENT_RELEASED, (void *)(intptr_t)i);
+        } else if (options) {
+            for (int k = 0; k < options; k++) {
+                lv_obj_t *b = row[i].option[k] = w_box(card, 16 + (k % 3) * (inner / 3), 50 + (k / 3) * 48, inner / 3 - 6, 42, C_KEY, 14);
+                lv_obj_t *t = w_text(b, "", &inter_15, C_TEXT);
+                one_line(t, inner / 3 - 18);
+                lv_label_set_text(t, c->option[k].label);
+                lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
+                lv_obj_center(t);
+                w_tap(b, on_row, (void *)(intptr_t)(i | k << 8));
+            }
+        } else {
+            row[i].key = w_button(card, c->kind == VAL_ACTION ? I_CHECK : I_POWER, &icons_22, W - 2 * PAD - 68, 8, 52, 52, C_KEY);
+            w_tap(row[i].key, on_row, (void *)(intptr_t)i);
+        }
+    }
+}
 static void covered(lv_anim_t *a) { if (detail) lv_obj_add_flag(a->var, LV_OBJ_FLAG_HIDDEN); }
 static void on_back(lv_event_t *e) {
     (void)e;
@@ -178,6 +281,10 @@ static void open_device(int i) {
     big_name = w_text(detail, "", &inter_26b, C_TEXT);
     one_line(big_name, W - 66 - 22);
     lv_obj_set_pos(big_name, 66, 21);
+    big_slider = big_power = NULL;
+    memset(big_extra, 0, sizeof big_extra);
+    memset(row, 0, sizeof row);
+    if (d->level == NONE) { rows_build(d); goto in; }
     big_text = w_text(detail, "", &inter_48, C_TEXT);
     lv_obj_align(big_text, LV_ALIGN_TOP_MID, 0, 74);
 
@@ -205,22 +312,23 @@ static void open_device(int i) {
     }
     big_power = w_button(detail, I_POWER, &icons_30, warm ? 18 : (W - 64) / 2, 466, 64, 64, C_KEY);
     w_tap(big_power, on_power, NULL);
+in:
     sheet_sync();
     w_anim(detail, ax_x, W, 0, MS_MOVE, 0, NULL);
     w_anim(list, ax_x, 0, -W / 3, MS_MOVE, 0, covered);
 }
 
 /* ---- one room ---- */
-static bool has_detail(const device_t *d) { return d->level != NONE; }
 static void on_tile(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     if (detail) return;
+    if (!room->devices[i].has_power) { open_device(i); return; }
     set_power(home, room, i, !room->devices[i].on);
     changed();
 }
 static void on_more(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (!detail && usable(&room->devices[i]) && has_detail(&room->devices[i])) open_device(i);
+    if (!detail && usable(&room->devices[i]) && room->devices[i].more) open_device(i);
 }
 static void on_dial(lv_event_t *e) {
     if (syncing) return;
@@ -257,6 +365,7 @@ static void clear(void) {
     if (list) { lv_obj_delete_async(list); lv_obj_add_flag(list, LV_OBJ_FLAG_HIDDEN); }
     list = detail = dial = NULL; device = -1; heat = 0;
     memset(tile, 0, sizeof tile);
+    memset(row, 0, sizeof row);
     memset(tab, 0, sizeof tab);
     list = w_box(sheet, 0, 0, W, H, C_CARD, 28);
 }
@@ -314,8 +423,11 @@ void sheet_room(room_t *r) {
         }
         y += 214 + 8;
     }
+    lv_obj_t *grid = w_box(list, 0, y, W, H - y - 28, C_CARD, 0);
+    lv_obj_add_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(grid, LV_DIR_VER);
     for (int i = 0; i < r->device_count; i++) {
-        lv_obj_t *b = w_box(list, PAD + (i % 2) * (TILE_W + 8), y + (i / 2) * (TILE_H + 8), TILE_W, TILE_H, C_RAISED, 20);
+        lv_obj_t *b = w_box(grid, PAD + (i % 2) * (TILE_W + 8), (i / 2) * (TILE_H + 8), TILE_W, TILE_H, C_RAISED, 20);
         tile[i].box = b;
         tile[i].ring = w_box(b, 12, 10, 40, 40, C_KEY, 20);
         tile[i].icon = w_text(tile[i].ring, "", &icons_22, C_MUTED);
@@ -328,7 +440,7 @@ void sheet_room(room_t *r) {
         tile[i].dot = w_box(b, 60, 26, 8, 8, C_BLUE, 4);
         w_tap(b, on_tile, (void *)(intptr_t)i);
         lv_obj_add_event_cb(b, on_more, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
-        if (has_detail(&r->devices[i])) {
+        if (r->devices[i].more) {
             lv_obj_t *m = w_button(b, I_RIGHT, &icons_22, TILE_W - 56, 0, 56, 56, 0);
             lv_obj_set_style_bg_opa(m, LV_OPA_TRANSP, 0);
             w_tap(m, on_more, (void *)(intptr_t)i);

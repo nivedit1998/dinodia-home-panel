@@ -1,5 +1,5 @@
 /* Mac simulator.
- *   panel_sim [--setup] [--offline] [--idle SECONDS]     window; H drops or restores the Hub,
+ *   panel_sim [--all-types] [--setup] [--offline] [--idle SECONDS]     window; H drops or restores the Hub,
  *                                                        B automatic boiler, N renames a room
  * With --script, no window opens and these run in order (times in ms):
  *   --tap X,Y  --hold X,Y  --drag X1,Y1,X2,Y2  --wait MS  --hub 0|1  --auto 0|1  --rename  --refuse 0|1
@@ -130,7 +130,9 @@ static void backlight(int percent) {
 
 int main(int argc, char **argv) {
     home_t *home = sample_home();
-    if (!hub_start(home, SAMPLE_DIR)) { fputs("sample data missing or damaged\n", stderr); return 1; }
+    const char *sample = SAMPLE_DIR;           /* --all-types adds one of every other device kind */
+    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--all-types")) sample = SAMPLE_DIR "/all-types";
+    if (!hub_start(home, sample)) { fputs("sample data missing or damaged\n", stderr); return 1; }
     bool setup = false, scripted = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--script")) scripted = true;

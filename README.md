@@ -2,7 +2,7 @@
 
 A 7-inch wall panel for a Dinodia home. It shows the floor plan; tap a room to control its lights and heating. It talks only to the home's own Dinodia Hub, so it keeps working without internet.
 
-**Status: Mac simulator with made-up sample data.** It does not talk to a Hub yet and has not run on the board.
+**Status: Mac simulator with the iOS app's sample home.** It does not talk to a Hub yet and has not run on the board.
 
 ![Floor plan](docs/floor-plan.png)
 ![Room controls](docs/room-controls.png)
@@ -13,6 +13,7 @@ A 7-inch wall panel for a Dinodia home. It shows the floor plan; tap a room to c
     brew install cmake sdl2
     ./run.sh            # straight to the floor plan
     ./run.sh --setup    # first-time setup
+    ./run.sh --all-types # also one of every other device kind
     ./run.sh --idle 5   # idle clock after 5 seconds (normally 60)
 
 Tap a room, tap a tile to switch it, tap its arrow or press and hold for the full control. Keys: **H** drops the Hub, **B** switches automatic boiler control, **N** renames a room. The first build downloads LVGL 9.2.2.
@@ -38,7 +39,7 @@ Setup (hello, Wi-Fi, password, finding the Hub, code, connected), floor plan wit
 | `src/sheet.c` | Room, device and settings card | Mac and board |
 | `src/setup.c` | First-time setup (simulated) | Mac and board |
 | `src/ui.c`, `src/widgets.c` | Home, idle, shared pieces | Mac and board |
-| `src/sample_home.c` | Made-up floor plan | Mac only |
+| `src/sample_home.c` | The iOS app's sample flat (`scripts/make_floorplan.py`) | Mac only |
 | `sim/hub.c`, `sim/data/` | Pretend Hub and its sample messages (`scripts/make_sample.py`) | Mac only |
 | `third_party/cjson/` | cJSON 1.7.18 (MIT) | Mac; the board has it in ESP-IDF |
 | `sim/`, `tests/`, `scripts/` | Window, screenshots, checks | Mac only |
@@ -63,9 +64,11 @@ Check the messages with the real Hub's validators:
     ./build/test_model /tmp/log.jsonl
     node scripts/check_contract.cjs "../Hub OS" /tmp/log.jsonl
 
-## First version
+## Devices
 
-Lights, radiators and boilers only. Under automatic boiler control the Hub sets the boiler from radiator demand and undoes manual changes, so the panel shows it On or Off and locks it.
+Every device the Hub sends is shown, with the tenant app's picture for it: lights, radiators, boilers, plugs and switches, fans, blinds, speakers, sensors, locks and anything else. Radiators and boilers with a target get the heating dial; others get a tile, and an arrow opens each control (switch, slider, choices, button or reading). Locks are shown but never unlocked from the panel. Free-text controls are left to the phone. Limits per room: 8 tiles and 3 heaters; per device, 4 controls beyond the standard ones.
+
+Under automatic boiler control the Hub sets the boiler from radiator demand and undoes manual changes, so the panel locks it.
 
 Room and device names come from the Hub, which already receives them from the Platform (`overrideName`, then `customerLabel`, then the original name). The panel has no account login. Bundled letters are basic Latin only; accented names need a larger font set before real homes.
 

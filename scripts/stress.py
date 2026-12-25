@@ -5,7 +5,7 @@ import concurrent.futures, random, subprocess, sys
 def run(seed):
     random.seed(seed)
     r = random.Random(seed)
-    a = [sys.argv[1], "--script"] + (["--setup"] if seed % 2 else []) + ["--wait", "1500"]
+    a = [sys.argv[1], "--script"] + (["--setup"] if seed % 2 else []) + (["--all-types"] if seed % 4 < 2 else []) + ["--wait", "1500"]
     spot = lambda: f"{r.randrange(1024)},{r.randrange(600)}"
     for _ in range(250):
         k = r.random()
@@ -14,7 +14,7 @@ def run(seed):
         elif k < .82: a += ["--drag", spot() + "," + spot()]
         elif k < .87: a += ["--hub", str(r.randrange(2))]
         elif k < .90: a += ["--auto", str(r.randrange(2))]
-        elif k < .92: a += [["--rename"], ["--refuse", str(r.randrange(2))], ["--room", r.choice(["area:living", "area:kitchen", "area:study"]) + "," + str(r.randrange(2))]][r.randrange(3)]
+        elif k < .92: a += [["--rename"], ["--refuse", str(r.randrange(2))], ["--room", r.choice(["area:living", "area:kitchen", "area:bed4"]) + "," + str(r.randrange(2))]][r.randrange(3)]
         elif k < .925: a += ["--wait", "61000"]
         else: a += ["--wait", str(r.randrange(10, 500))]
     p = subprocess.run(a, capture_output=True, text=True, timeout=120)

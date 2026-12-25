@@ -39,6 +39,13 @@
 #define I_NOEYE   "\uECF0"
 #define I_HOME    "\uEAC1"
 #define I_SUN     "\uEB30"
+#define I_PLUG    "\uEBD9"
+#define I_FAN     "\uEEC4"
+#define I_BLIND   "\uEF06"
+#define I_SPEAKER "\uEA8B"
+#define I_SENSOR  "\uEF67"
+#define I_UNLOCK  "\uEAE1"
+#define I_DEVICE  "\uEA95"
 
 LV_FONT_DECLARE(inter_15) LV_FONT_DECLARE(inter_18) LV_FONT_DECLARE(inter_18b)
 LV_FONT_DECLARE(inter_26b) LV_FONT_DECLARE(inter_48) LV_FONT_DECLARE(inter_132)

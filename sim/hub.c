@@ -99,14 +99,14 @@ static void heating(void) {
     cJSON *s;
     bool wanted = false;
     cJSON_ArrayForEach(s, get(get(snapshot, "data"), "states")) {
-        if (strcmp(str(s, "controlId"), "control:demand")) continue;
+        if (strcmp(str(s, "controlId"), "control:demand") || !strcmp(str(s, "deviceAvailability"), "offline")) continue;   /* an unreachable radiator does not call */
         cJSON *target = find_state(str(s, "deviceId"), "control:target"), *room = find_state(str(s, "deviceId"), "control:room");
         bool heat = last_number(target) > last_number(room) + 0.2;
         if (strcmp(str(get(s, "lastReported"), "value"), heat ? "heat" : "idle")) report(s, cJSON_CreateString(heat ? "heat" : "idle"));
         wanted |= heat;
     }
     if (!cJSON_IsTrue(get(get(names, "panel"), "boilerAutomatic"))) return;
-    cJSON *boiler = find_state("device:kitchen-boiler", "control:target");
+    cJSON *boiler = find_state("device:kitchen-k2", "control:target");
     if (boiler && last_number(boiler) != (wanted ? 30 : 10)) report(boiler, cJSON_CreateNumber(wanted ? 30 : 10));
 }
 static void send_result(cJSON *command, const char *status) {
@@ -139,7 +139,8 @@ bool hub_tick(int ms) {
     while (queued && queue[0].age >= APPLY_MS) {
         cJSON *c = queue[0].command, *s = find_state(str(c, "deviceId"), str(c, "controlId"));
         memmove(queue, queue + 1, sizeof queue[0] * (size_t)--queued);
-        if (refuse || !s) send_result(c, "failed");
+        if (!refuse && cJSON_IsNull(get(c, "value"))) send_result(c, "applied");      /* a button: no state to report */
+        else if (refuse || !s) send_result(c, "failed");
         else {
             report(s, cJSON_Duplicate(get(c, "value"), true));
             send_result(c, "applied");
@@ -173,8 +174,8 @@ static void override(const char *list, const char *key, const char *id, const ch
 void hub_rename(void) {
     static bool renamed;
     renamed = !renamed;
-    override("areaOverrides", "areaId", "area:living", renamed ? "Family and games room" : "Living room");
-    override("deviceOverrides", "osDeviceId", "device:living-ceiling", renamed ? "Big light over the dining table" : "Ceiling");
+    override("areaOverrides", "areaId", "area:living", renamed ? "Family and games room" : "Living Room");
+    override("deviceOverrides", "osDeviceId", "device:living-l1", renamed ? "Big light over the dining table" : "Ceiling light");
     if (home->hub_connected) send_names();
 }
 void hub_room(const char *id, bool chosen) {
@@ -189,13 +190,13 @@ void hub_lose_events(int count) {
     char id[40];
     bool was = home->hub_connected;
     home->hub_connected = false;
-    while (count--) report(find_state("device:living-ceiling", "control:brightness"), cJSON_CreateNumber(10 + count));
+    while (count--) report(find_state("device:living-l1", "control:brightness"), cJSON_CreateNumber(10 + count));
     home->hub_connected = was;
     snprintf(id, sizeof id, "stream:sample-%d", ++stream);
     set(snapshot, "streamId", cJSON_CreateString(id));
-    report(find_state("device:living-ceiling", "control:power"), NULL);
+    report(find_state("device:living-l1", "control:power"), NULL);
 }
-void hub_log(const char *path) { log_file = fopen(path, "w"); send_snapshot(); send_names(); }
+void hub_log(const char *path) { if (!log_file) log_file = fopen(path, "w"); send_snapshot(); send_names(); }
 uint32_t panel_random(void) { return arc4random(); }
 
 bool hub_start(home_t *h, const char *folder) {

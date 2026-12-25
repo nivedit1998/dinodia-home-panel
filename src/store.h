@@ -12,15 +12,24 @@
 #define NAME_SIZE 164
 #define COMMAND_WAIT_MS 20000      /* then fall back to the last reported value */
 
-/* The controls this version uses, found by semanticRole, never by brand or model. */
-typedef enum { ROLE_POWER, ROLE_BRIGHTNESS, ROLE_COLOR, ROLE_TARGET, ROLE_AMBIENT, ROLE_DEMAND, ROLE_COUNT } role_t;
+/* Controls with a place of their own, found by semanticRole, never by brand or model.
+ * Every other control a device has goes in one of the extra slots after them. */
+typedef enum { ROLE_POWER, ROLE_BRIGHTNESS, ROLE_COLOR, ROLE_TARGET, ROLE_AMBIENT, ROLE_DEMAND, ROLE_POSITION, ROLE_VOLUME, ROLE_NAMED } role_t;
+#define MAX_EXTRA 4
+#define SLOTS (ROLE_NAMED + MAX_EXTRA)
+#define MAX_OPTIONS 6
+typedef enum { VAL_BOOL, VAL_NUMBER, VAL_OPTION, VAL_ACTION } value_kind_t;
 
 typedef struct {
-    bool present, writable, ranged, kelvin;
+    bool present, writable, ranged, kelvin, secure;   /* secure: a lock, which needs a signed-in person */
+    value_kind_t kind;
+    char label[48], unit[8];
+    int option_count;
+    struct { char value[24], label[24]; } option[MAX_OPTIONS];
     char id[ID_SIZE];
     int sort;
     double min, max, step;
-    /* last state from the Hub; true/false and heat/idle are 1 and 0 */
+    /* last state from the Hub; true/false and heat/idle are 1 and 0, an option is its index */
     bool known, fresh;
     double value;
     int64_t revision, observed_ms, valid_until_ms;
@@ -37,7 +46,8 @@ typedef struct {
     char name[NAME_SIZE], label[NAME_SIZE];
     bool installed, offline;
     int revision;                  /* descriptorRevision */
-    control_t control[ROLE_COUNT];
+    bool produces_heat;
+    control_t control[SLOTS];
 } stored_device_t;
 
 typedef struct { char id[ID_SIZE], name[NAME_SIZE]; } stored_name_t;
@@ -59,7 +69,7 @@ bool store_snapshot(store_t *s, const char *json);   /* GET /api/dinodia/v1/snap
 bool store_event(store_t *s, const char *json);      /* /api/dinodia/v1/events */
 bool store_names(store_t *s, const char *json);      /* tenant-device-context: names and Home */
 
-bool store_command(store_t *s, stored_device_t *d, role_t role, double value);
+bool store_command(store_t *s, stored_device_t *d, int slot, double value);   /* option: its index */
 double control_value(const control_t *c);            /* the request while waiting, else the state */
 bool store_tick(store_t *s, int ms);                 /* true if something expired or a minute passed */
 
