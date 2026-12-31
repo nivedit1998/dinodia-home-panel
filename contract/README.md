@@ -1,6 +1,6 @@
 # Panel and Hub messages, version 1
 
-**Draft 4, after Codex's third review; not agreed yet. Nothing in Hub OS implements this.** Examples are in `examples/`; all are made up. `node contract/check.cjs "../Hub OS/Dev"` checks them with the Hub's own validators and the panel's strict schema (`contract/schema.cjs`), including messages that must be refused.
+**Draft 5, after Codex's fourth review; not agreed yet. Nothing in Hub OS implements this.** Examples are in `examples/`; all are made up. `node contract/check.cjs "../Hub OS/Dev"` checks them with the Hub's own validators and the panel's strict schema (`contract/schema.cjs`), including messages that must be refused.
 
 ## Principles
 
@@ -91,7 +91,14 @@ As a `dinodia.v1` command with `panelId` and `viewRevision` in place of `homeMem
 
 **Before trust.** On a connection not yet matched to a saved pin the panel sends only steps 3 and 5, and step 5 only after step 4 passed on that same connection. No redirects, no plain HTTP, no other request. It then closes that connection and opens a new one, checked against the saved pin, for its first sign-in and snapshot.
 
-**Lost final answer.** The Hub keeps, in memory for the rest of the 5 minutes, only the SHA-256 of the accepted `confirm` body and the answer it already worked out. The same body gets that same answer while the panel is still paired and the operator session, Home binding and rooms are unchanged. The panel keeps `S` in memory until `done` is verified or time runs out, and may repeat `confirm` on a new connection only if its certificate matches the one proved in step 4. A removal, restart, rooms or owner change, or time-out clears the kept answer.
+**Lost final answer.** The Hub keeps, in memory for the rest of the 5 minutes, only the pairing ID, the SHA-256 of the accepted `confirm` body, the binding and rooms it was for, and the answer it already worked out. A repeat gets that same answer only if every one of these holds, checked afresh on each repeat:
+
+- the pairing ID and the body digest are exactly the same;
+- the operator session is still active **and** that operator still has current authority for this Home. An active session alone is not enough;
+- Hub ID, installation, Home and identity generation are unchanged;
+- the rooms are unchanged and the panel is still paired.
+
+Sign-out, loss of authority, any change of binding, a room or owner change, a removal, a restart or time-out also **clears** the kept answer, so it does not come back if the change is undone. The panel keeps `S` in memory until `done` is verified or time runs out, and may repeat `confirm` on a new connection only if its certificate matches the one proved in step 4.
 
 | If | Then |
 |---|---|
@@ -100,7 +107,7 @@ As a `dinodia.v1` command with `panelId` and `viewRevision` in place of `homeMem
 | A removed panel repeats `confirm` | Refused. Nothing brings a removed entry back |
 | A Hub's proof is wrong | The panel ignores that Hub |
 | Wrong `panelProof`, signature or key | Refused; 5 in all end the attempt |
-| Two confirmations at once | The commit is one write: the first valid one wins, others get 409 |
+| Two confirmations at once | The commit is one write and happens once. An exact duplicate waits for it, then gets the kept answer after the checks above. Any other confirmation gets 409 and never commits |
 
 Limits: 4 open connections, 4 KB per message, 20 requests a minute. Anyone who can see the QR in those 5 minutes, including through a camera or a shared screen, is trusted; the operator sees the added panel and can remove it.
 
@@ -138,7 +145,7 @@ The panel signs the parts `dinodia-panel-session-v1`, `hubId`, `installationId`,
 
 ## Must be tested before a real home
 
-Hub: CloudURL, loopback and forged-header requests; wrong, expired, replaced, reused, cancelled and parallel pairing; QR of one panel with the key of another; rooms changed mid-pairing; no secret in logs; altered transcript, key, pin, scope and proof; repeated confirm before and after a removal; operator signed out mid-pairing; replayed challenge; session expiry on an open socket; remove against sign-in, against a snapshot and against a waiting command; crash either side of the removal write; restored old records; normal and exceptional transfer, and deregistration; automatic then manual heating with an old command; a private device in a chosen room.
+Hub: CloudURL, loopback and forged-header requests; wrong, expired, replaced, reused, cancelled and parallel pairing; QR of one panel with the key of another; rooms changed mid-pairing; no secret in logs; altered transcript, key, pin, scope and proof; repeated confirm with a wrong pairing ID, after a removal, after authority is lost while the session stays active, and two at the same moment; operator signed out mid-pairing; replayed challenge; session expiry on an open socket; remove against sign-in, against a snapshot and against a waiting command; crash either side of the removal write; restored old records; normal and exceptional transfer, and deregistration; automatic then manual heating with an old command; a private device in a chosen room.
 Panel: two Hubs, one of them false; wrong `hubProof` or `done`; redirect or plain HTTP; no snapshot on the pairing connection; conflicting pin generation; cold start without a clock; missed certificate change; `PANEL_REMOVED` from an unpinned Hub; rooms removed while a sheet is open; saved plan from another Home; lost command answer.
 
 ## Open before a real home

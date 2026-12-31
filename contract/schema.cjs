@@ -57,4 +57,11 @@ const hubProof = (s, t) => mac(s, 'hub', t), panelProof = (s, t) => mac(s, 'pane
 const signed = (publicKey, message, signature) => b64(signature, 64)
   && verify('sha256', message, { key: createPublicKey({ key: raw(publicKey), format: 'der', type: 'spki' }), dsaEncoding: 'ieee-p1363' }, raw(signature));
 const sessionMessage = (b, panelId, challenge) => parts('dinodia-panel-session-v1', b.hubId, b.installationId, b.homeId, b.identityGeneration, panelId, challenge.challengeId, raw(challenge.nonce));
-module.exports = { snapshotData, stateExtras, control, command, result, changed, floorplan, pairingRequest, pairingAnswer, confirm, confirmed, qr, fingerprint, sameMac, sessionAnswer, pins, transcript, scopeHash, secret, secretText, hubProof, panelProof, done, signed, sessionMessage };
+// A repeated confirm: 'answer', or 'refuse'; `clear` means the kept answer is also dropped for good.
+function repeatedConfirm(kept, asked, now) {
+  if (!kept) return { reply: 'refuse', clear: true };
+  const same = ['hubId', 'installationId', 'homeId', 'identityGeneration'].every((k) => kept.binding[k] === now.binding[k]);
+  if (now.time >= kept.expiresAt || !now.sessionActive || !now.operatorAuthorised || !same || now.scopeHash !== kept.scopeHash || !now.panelPaired) return { reply: 'refuse', clear: true };
+  return { reply: asked.pairingId === kept.pairingId && asked.digest === kept.digest ? 'answer' : 'refuse', clear: false };
+}
+module.exports = { repeatedConfirm, snapshotData, stateExtras, control, command, result, changed, floorplan, pairingRequest, pairingAnswer, confirm, confirmed, qr, fingerprint, sameMac, sessionAnswer, pins, transcript, scopeHash, secret, secretText, hubProof, panelProof, done, signed, sessionMessage };

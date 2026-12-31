@@ -1,5 +1,5 @@
 // Checks contract/examples, and that altered copies are refused. Usage: node contract/check.cjs "../Hub OS/Dev"
-const { join, resolve } = require('node:path'), { readFileSync } = require('node:fs'), assert = require('node:assert'), { generateKeyPairSync } = require('node:crypto');
+const { join, resolve } = require('node:path'), { readFileSync } = require('node:fs'), assert = require('node:assert'), { createHash, generateKeyPairSync } = require('node:crypto');
 const V = require(resolve(process.argv[2], 'src/contracts/dinodiaV1.js')), P = require('./schema.cjs');
 const read = (n) => JSON.parse(readFileSync(join(__dirname, 'examples', n + '.json'), 'utf8'));
 let refused = 0;
@@ -86,6 +86,24 @@ refuse('panel proof sent back as the Hub\'s', agrees, pair, (v) => { v.confirmed
 refuse('other panel ID', agrees, pair, (v) => { v.confirmed.panelId = 'panel:other'; });
 refuse('no proof of the key', hubCommits, pair, (v) => { v.confirm.signature = flip(v.confirm.signature); });
 refuse('replayed on another attempt', agrees, pair, (v) => { v.answer.hubNonce = flip(v.answer.hubNonce); });
+
+/* a repeated confirm after the final answer was lost */
+const digest = (c) => createHash('sha256').update(JSON.stringify(c)).digest('base64url');
+const again = { kept: { pairingId: pair.answer.pairingId, digest: digest(pair.confirm), binding: pair.answer.binding, scopeHash: pair.answer.scopeHash, expiresAt: 300 },
+  asked: { pairingId: pair.answer.pairingId, digest: digest(pair.confirm) },
+  now: { time: 100, sessionActive: true, operatorAuthorised: true, binding: { ...pair.answer.binding }, scopeHash: pair.answer.scopeHash, panelPaired: true } };
+const answered = (v) => P.repeatedConfirm(v.kept, v.asked, v.now).reply === 'answer', cleared = (v) => P.repeatedConfirm(v.kept, v.asked, v.now).clear;
+assert(answered(again) && !cleared(again));
+const lost = (what, change, clears = true) => { refuse(`repeat: ${what}`, answered, again, change); const v = structuredClone(again); change(v); assert.equal(cleared(v), clears, `${what}: kept answer`); };
+lost('wrong pairing ID', (v) => { v.asked.pairingId = 'pairing:other'; }, false);
+lost('competing confirmation', (v) => { v.asked.digest = digest({ ...pair.confirm, signature: 'x' }); }, false);
+lost('authority lost while the session is active', (v) => { v.now.operatorAuthorised = false; });
+lost('signed out', (v) => { v.now.sessionActive = false; });
+for (const k of Object.keys(pair.answer.binding)) lost(`changed ${k}`, (v) => { v.now.binding[k] = 'other'; });
+lost('rooms changed', (v) => { v.now.scopeHash = 'other'; });
+lost('panel removed', (v) => { v.now.panelPaired = false; });
+lost('out of time', (v) => { v.now.time = 300; });
+lost('nothing kept', (v) => { v.kept = null; });
 
 /* sign-in */
 const session = read('session');
