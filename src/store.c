@@ -165,14 +165,21 @@ static cJSON *open_envelope(const char *json, const cJSON **data) {
     return NULL;
 }
 
+void store_expect(store_t *s, const char *home_id, const char *panel_id) {
+    copy_id(s->home_id, home_id);
+    copy_id(s->panel_id, panel_id);
+}
+
 bool store_snapshot(store_t *s, const char *json) {
     const cJSON *data, *j;
     cJSON *root = open_envelope(json, &data);
     if (!root) return false;
+    const cJSON *names = get(get(data, "panel"), "deviceNames");
     store_t *n = calloc(1, sizeof *n);
     bool ok = n && cJSON_IsArray(get(data, "areas")) && cJSON_IsArray(get(data, "devices")) && cJSON_IsArray(get(data, "states"))
         && copy_id(n->home_id, text(root, "homeId")) && copy_id(n->stream_id, text(root, "streamId"))
         && (!s->home_id[0] || same(s->home_id, n->home_id))        /* one panel, one Home */
+        && (!s->panel_id[0] || same(s->panel_id, text(get(data, "panel"), "panelId")))
         && !(s->loaded && same(s->stream_id, n->stream_id) && number(root, "sequence", 0) < s->sequence);
     if (ok) {
         n->now_ms = when(text(root, "generatedAt"));
@@ -188,7 +195,10 @@ bool store_snapshot(store_t *s, const char *json) {
         cJSON_ArrayForEach(j, get(data, "devices")) {
             if (n->device_count == MAX_DEVICES) break;
             memset(&n->device[n->device_count], 0, sizeof n->device[0]);
-            if (read_device(j, &n->device[n->device_count])) n->device_count++;
+            stored_device_t *d = &n->device[n->device_count];
+            if (!read_device(j, d)) continue;
+            if (text(names, d->id)) copy_name(d->name, text(names, d->id));
+            n->device_count++;
         }
         cJSON_ArrayForEach(j, get(data, "states")) read_state(n, j);
         for (int i = 0; i < n->device_count; i++) {     /* requests still in flight survive a re-read */
@@ -207,6 +217,7 @@ bool store_snapshot(store_t *s, const char *json) {
         memcpy(n->area_name, s->area_name, sizeof n->area_name); n->area_name_count = s->area_name_count;
         memcpy(n->device_name, s->device_name, sizeof n->device_name); n->device_name_count = s->device_name_count;
         strcpy(n->membership_id, s->membership_id);
+        strcpy(n->panel_id, s->panel_id);
         n->boiler_automatic = s->boiler_automatic;
         n->send = s->send;
         n->loaded = true;

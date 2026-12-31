@@ -148,13 +148,13 @@ int main(int argc, char **argv) {
     assert(home_lights_on(home) > 0 && home_temperature(home, &inside) && inside > 15 && !home_empty(home));
     hub_connect(false); assert(home->link == LINK_JOINING && !home->hub_connected && !home_temperature(home, &inside));
     pass(6100); assert(home->link == LINK_NO_HUB);
-    panel_ask(ASK_RECONNECT); assert(home->link == LINK_JOINING);
+    hub_ask(ASK_RECONNECT); assert(home->link == LINK_JOINING);
     pass(2300); assert(home->link == LINK_LIVE && home->hub_connected);
     hub_wifi(false); pass(1600); assert(home->link == LINK_NO_WIFI);
     hub_wifi(true); assert(home->link == LINK_LIVE);
     hub_all_rooms(false); assert(home_empty(home)); hub_all_rooms(true); assert(!home_empty(home));
     hub_update(); pass(3500); assert(home->update >= 45 && home->update <= 55); pass(6000); assert(home->update == NONE);
-    panel_ask(ASK_FLOOR_PLAN); assert(home->plan == PLAN_LOADING); pass(1700); assert(home->plan == PLAN_READY);
+    hub_ask(ASK_FLOOR_PLAN); assert(home->plan == PLAN_LOADING); pass(1700); assert(home->plan == PLAN_READY);
     hub_remove(); assert(home->removed && !home->store.loaded && home_empty(home) && !set_power(home, living, 0, true));
     hub_start_up(1000); assert(!home->removed && home->link == LINK_JOINING); pass(1100); assert(home->store.loaded && home->hub_connected);
 
@@ -192,6 +192,11 @@ int main(int argc, char **argv) {
     assert(later->control[ROLE_POWER].writable && later->control[ROLE_NAMED].present && !later->control[ROLE_NAMED].writable);
     assert(store_event(&c, example("event-command-applied")) && store_event(&c, example("event-state")) && !c.needs_snapshot);
     assert(c.device[1].control[ROLE_TARGET].value == 21.5);
+    assert(!strcmp(c.device[0].name, "Hall light") && !strcmp(c.device[4].name, "New kind of device"));
+    int64_t was = c.sequence;                                   /* only this Home and this panel */
+    store_expect(&c, "home:example", "panel:other"); assert(!store_snapshot(&c, example("snapshot")) && c.sequence == was);
+    store_expect(&c, "home:other", "panel:example"); assert(!store_snapshot(&c, example("snapshot")));
+    store_expect(&c, "home:example", "panel:example"); c.sequence = 0; assert(store_snapshot(&c, example("snapshot")) && c.panel_id[0]);
     store_event(&c, example("event-catalog")); assert(c.needs_snapshot);
     char *odd = example("snapshot"), *at = strstr(strstr(odd, "\"id\": \"device:future\""), "\"boolean\"");
     memcpy(at, "\"vectors\"", 9);

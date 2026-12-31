@@ -164,10 +164,10 @@ static void add_device(home_t *home, room_t *room, int source) {
         l->age = main->fresh || main->waiting ? 0 : age_of(&home->store, main);
     }
     l->more = controls > (power->present ? 1 : 0);
-    if (!power->present && shown) {
-        control_text(shown, l->info, sizeof l->info);
+    if (!l->has_power && main) {                       /* a reading, or a switch this panel may not use */
+        control_text(main, l->info, sizeof l->info);
         if (l->kind == DEVICE_BLIND && l->known) {
-            int open = (int)lround(control_value(shown));
+            int open = (int)lround(control_value(main));
             if (open <= 0) snprintf(l->info, sizeof l->info, "Closed");
             else if (open >= 100) snprintf(l->info, sizeof l->info, "Open");
             else snprintf(l->info, sizeof l->info, "%d%% open", open);

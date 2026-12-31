@@ -19,4 +19,6 @@ void hub_say_no(bool on);              /* devices refuse every command */
 void hub_lose_events(int count);       /* change something without telling the panel, then restart the stream */
 void hub_log(const char *path);        /* every message both ways, one JSON per line */
 extern int hub_commands;
+void hub_ask(ask_t what);              /* what the screens asked for */
+void hub_pairing(pairing_t *out);
 #endif

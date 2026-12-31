@@ -2,7 +2,7 @@
 
 A 7-inch wall panel for a Dinodia home. It shows the floor plan; tap a room to control its lights and heating. It talks only to the home's own Dinodia Hub, so it keeps working without internet.
 
-**Status: Mac simulator with the iOS app's sample home.** It does not talk to a Hub yet and has not run on the board.
+**Status: Mac simulator.** It runs the iOS app's sample home, and can pair with a disposable test Hub on the same Mac (view only). It has not been used with a real Hub or run on the board.
 
 ![Floor plan](docs/floor-plan.png)
 ![Room controls](docs/room-controls.png)
@@ -10,7 +10,7 @@ A 7-inch wall panel for a Dinodia home. It shows the floor plan; tap a room to c
 
 ## Run it (macOS)
 
-    brew install cmake sdl2
+    brew install cmake sdl2 openssl@3
     ./run.sh            # straight to the floor plan
     ./run.sh --setup    # first-time setup
     ./run.sh --all-types # also one of every other device kind
@@ -33,13 +33,20 @@ Tap a room, tap a tile to switch it, tap its arrow or press and hold for the ful
 In setup: password `wrongpass` is refused, "Neighbour" has no Hub, and on "Home Wi-Fi Guest" the first code runs out.
  The first build downloads LVGL 9.2.2.
 
+## Pair it with the test Hub
+
+    ./try-test-hub.sh   # needs ../Hub OS/Dev; closing the window wipes the test Hub
+
+Set the panel up as far as its QR. Open the printed installer page, enter the printed job code, choose a screenshot of the QR, name the panel and pick its rooms. The browser warns about the test certificate. Until live updates exist the panel re-reads the snapshot every 5 seconds. Wi-Fi and the two-room plan are stand-ins, and pairing is forgotten when the window closes. After five minutes the QR replaces itself.
+
 ## Screens
 
-Setup (welcome, looking for networks, password, joining, finding the Hub, code, connected, and what can go wrong at each), starting, floor plan with floor switcher, room, device, empty room, panel settings, reconnecting, no Wi-Fi, no Hub, no rooms, panel removed, updating, idle clock.
+Setup (welcome, looking for networks, password, joining, finding the Hub, QR, connected, and what can go wrong at each), starting, floor plan with floor switcher, room, device, empty room, panel settings, reconnecting, no Wi-Fi, no Hub, no rooms, panel removed, updating, idle clock.
 
 ## Check it
 
     ctest --test-dir build
+    node tests/joint.cjs                # the panel and the test Hub together, over TLS
     ./build/panel_sim --script --wait 1000 --tap 200,330 --wait 600 --shot /tmp/room.bmp --stats
 
 `scripts/stress.py` runs random taps; point it at a build made with `-fsanitize=address,undefined`.
@@ -52,7 +59,9 @@ Setup (welcome, looking for networks, password, joining, finding the Hub, code, 
 | `src/model.c` | Arranges that copy by floor and room; rules for taps, limits, offline | Mac and board |
 | `src/plan.c` | Floor plan | Mac and board |
 | `src/sheet.c` | Room, device and settings card | Mac and board |
-| `src/setup.c` | First-time setup (simulated) | Mac and board |
+| `src/link.c` | Pairing, certificate pins, sign-in and the snapshot (`contract/`) | Mac and board |
+| `src/port.h` | The cryptography and TLS the board must supply; `sim/port_mac.c` is the Mac's | Mac and board |
+| `src/setup.c` | First-time setup; Wi-Fi is simulated | Mac and board |
 | `src/status.c` | Full-screen states and the connection message | Mac and board |
 | `src/brand.c`, `src/brand_art.c` | Dinodia mark, spinner, progress ring, main button (`scripts/make_brand.cjs`) | Mac and board |
 | `src/ui.c`, `src/widgets.c` | Home, idle, shared pieces | Mac and board |

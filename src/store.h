@@ -55,7 +55,7 @@ typedef struct {
 typedef struct { char id[ID_SIZE], name[NAME_SIZE]; } stored_name_t;
 
 typedef struct {
-    char home_id[ID_SIZE], stream_id[ID_SIZE], membership_id[ID_SIZE];
+    char home_id[ID_SIZE], stream_id[ID_SIZE], membership_id[ID_SIZE], panel_id[ID_SIZE];
     int64_t sequence, now_ms;      /* the Hub's clock, carried on between messages */
     bool loaded, needs_snapshot;
     bool boiler_automatic;
@@ -67,9 +67,10 @@ typedef struct {
 } store_t;
 
 /* Give each message to the matching call. False means refused, with nothing changed. */
+void store_expect(store_t *s, const char *home_id, const char *panel_id);   /* accept only this Home and panel */
 bool store_snapshot(store_t *s, const char *json);   /* GET /api/dinodia/v1/snapshot */
 bool store_event(store_t *s, const char *json);      /* /api/dinodia/v1/events */
-bool store_names(store_t *s, const char *json);      /* tenant-device-context: names and Home */
+bool store_names(store_t *s, const char *json);      /* tenant-device-context, for the sample home; a real Hub puts names in the snapshot's data.panel */
 
 bool store_command(store_t *s, stored_device_t *d, int slot, double value);   /* option: its index */
 double control_value(const control_t *c);            /* the request while waiting, else the state */

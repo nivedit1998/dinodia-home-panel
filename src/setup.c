@@ -1,14 +1,17 @@
-/* First-time setup. Networks, joining and the code are stand-ins for now. To see each problem in the simulator:
- * password "wrongpass" is refused, "Neighbour" has no Hub, and on "Home Wi-Fi Guest" the first code runs out. */
+/* First-time setup. Networks and joining are stand-ins for now; finding the Hub and the QR come from panel_pairing().
+ * To see each problem in the simulator: password "wrongpass" is refused, "Neighbour" has no Hub, and on
+ * "Home Wi-Fi Guest" the first code runs out. */
 #include <string.h>
 #include "ui_int.h"
 
-typedef enum { HELLO, WIFI, PASSWORD, JOINING, FINDING, NO_HUB, CODE, EXPIRED, ROOMS, DONE } step_t;
+typedef enum { HELLO, WIFI, PASSWORD, JOINING, FINDING, NO_HUB, SCAN, ROOMS, DONE } step_t;
 static home_t *home;
 static void (*done_cb)(void);
 static lv_obj_t *root, *view, *entry, *join, *rows;
 static lv_timer_t *timer;               /* the one step waiting to happen */
-static bool scanned, wrong, renewed, short_way;
+static bool scanned, wrong, short_way;
+static lv_obj_t *qr, *hint;
+static int shown;                       /* which QR is on screen */
 static const char *network;
 static bool moving;                     /* ignore taps while pages change */
 static void show(step_t step, bool back);
@@ -177,12 +180,51 @@ static void problem_page(const char *what, const char *help, const char *button,
     if (other_wifi) w_tap(w_button(view, "Change Wi-Fi", &inter_18b, (PANEL_W - 220) / 2, 466, 220, 56, C_CARD), go_back, (void *)(intptr_t)WIFI);
 }
 
+/* ---- the QR an installer photographs in Hub OS ---- */
+#define QR_SIZE 328                     /* 41 squares of 8 pixels */
+static void qr_put(const pairing_t *p) {
+    if (!qr || p->count == shown) return;
+    lv_qrcode_update(qr, p->qr, (uint32_t)strlen(p->qr));
+    w_put(hint, p->count > 1 ? "New code. Scan this one" : "Hub page, then Add panel");
+    lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 512);
+    if (shown) w_fade_in(qr, 400, 0);
+    shown = p->count;
+}
+static void follow(lv_timer_t *t) {
+    static pairing_t p;
+    step_t at = (step_t)(intptr_t)lv_timer_get_user_data(t);
+    if (moving) return;
+    panel_pairing(&p);
+    if (p.state == PAIR_NO_HUB) show(NO_HUB, false);
+    else if (p.state == PAIR_DONE) show(ROOMS, false);
+    else if (p.state == PAIR_SCAN && at == FINDING) show(SCAN, false);
+    else if (p.state == PAIR_SCAN) qr_put(&p);
+    lv_memzero(p.qr, sizeof p.qr);
+}
+static void scan_page(void) {
+    static pairing_t p;
+    title("Scan to add this panel", 34);
+    lv_obj_t *card = w_box(view, (PANEL_W - QR_SIZE - 64) / 2, 96, QR_SIZE + 64, QR_SIZE + 64, 0xFFFFFF, 24);   /* the white edge is part of the code */
+    qr = lv_qrcode_create(card);
+    lv_qrcode_set_size(qr, QR_SIZE);
+    lv_qrcode_set_dark_color(qr, lv_color_black());
+    lv_qrcode_set_light_color(qr, lv_color_white());
+    lv_obj_center(qr);
+    hint = note("", 512);
+    w_fade_in(card, 300, 200);
+    shown = 0;
+    panel_pairing(&p);
+    qr_put(&p);
+    lv_memzero(p.qr, sizeof p.qr);
+    timer = lv_timer_create(follow, 100, (void *)(intptr_t)SCAN);
+}
+
 static void show(step_t step, bool back) {
     if (timer) { lv_timer_delete(timer); timer = NULL; }
     if (step == DONE) { moving = true; w_anim(root, ax_opa, 255, 0, 300, 0, on_done); return; }
     lv_obj_t *old = view;
     if (old) { moving = true; w_anim(old, ax_x, 0, back ? PANEL_W : -PANEL_W, MS_MOVE + 40, 0, gone); }
-    entry = rows = NULL;                /* the password goes with its page */
+    entry = rows = qr = hint = NULL;    /* the password and the code go with their page */
     view = w_box(root, 0, 0, PANEL_W, PANEL_H, C_BG, 0);
     switch (step) {
         case HELLO: {
@@ -200,26 +242,11 @@ static void show(step_t step, bool back) {
         case JOINING: home->wifi = network; busy_page("Joining Wi-Fi"); after(1700, wrong ? PASSWORD : short_way ? DONE : FINDING); break;
         case FINDING:
             busy_page("Finding your Hub");
-            after(2200, !strcmp(network, "Neighbour") ? NO_HUB : CODE);
+            panel_ask(ASK_PAIR);
+            timer = lv_timer_create(follow, 100, (void *)(intptr_t)FINDING);
             break;
         case NO_HUB: problem_page("Can't find your Hub", "It must be on the same Wi-Fi", "Try again", FINDING, true); break;
-        case CODE: {
-            title(home->name, 116);
-            const char *code = renewed ? "705318" : "482913";   /* the Hub will issue this */
-            for (int i = 0; i < 6; i++) {
-                char d[2] = { code[i], 0 };
-                lv_obj_t *b = w_box(view, 237 + i * 88 + (i > 2 ? 30 : 0), 190, 76, 100, C_CARD, 20);
-                lv_obj_center(w_text(b, d, &inter_48, C_TEXT));
-                w_fade_in(b, 220, 250 + i * 70);
-            }
-            note("Enter this code on the Hub", 326);
-            lv_obj_t *s = brand_spinner(view, 34, 3);
-            lv_obj_align(s, LV_ALIGN_TOP_MID, 0, 420);
-            bool expires = !renewed && !strcmp(network, "Home Wi-Fi Guest");
-            after(5000, expires ? EXPIRED : ROOMS);
-            break;
-        }
-        case EXPIRED: renewed = true; problem_page("That code ran out", "Codes last a few minutes", "New code", CODE, false); break;
+        case SCAN: scan_page(); break;
         case ROOMS: {
             lv_obj_t *a = brand_ring(view, 124, 6);
             lv_obj_align(a, LV_ALIGN_TOP_MID, 0, 178);
@@ -228,8 +255,8 @@ static void show(step_t step, bool back) {
             lv_obj_align(c, LV_ALIGN_TOP_MID, 0, 208);
             w_fade_in(c, 250, 760);
             title("Connected", 336);
-            note("Now choose rooms on the Hub", 378);
-            after(3000, DONE);
+            note("Getting your rooms", 378);
+            after(2000, DONE);
             break;
         }
         default: break;
@@ -239,7 +266,7 @@ static void show(step_t step, bool back) {
 
 void setup_start(lv_obj_t *parent, home_t *h, bool wifi_only, void (*done)(void)) {
     home = h; done_cb = done; view = NULL;
-    moving = scanned = wrong = renewed = false;
+    moving = scanned = wrong = false;
     short_way = wifi_only;
     root = w_box(parent, 0, 0, PANEL_W, PANEL_H, C_BG, 0);
     lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);

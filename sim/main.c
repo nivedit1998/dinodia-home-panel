@@ -1,4 +1,4 @@
-/* Mac simulator.
+/* Mac simulator. --test-hub [PORT] talks to the disposable test Hub on this Mac instead of the pretend one.
  *   panel_sim [--all-types] [--setup] [--offline] [--idle SECONDS]     window; H drops or restores the Hub,
  *                                                        B automatic boiler, N renames a room, W Wi-Fi,
  *                                                        F devices refuse, S devices answer slowly, U update,
@@ -7,6 +7,7 @@
  *   --tap X,Y  --hold X,Y  --drag X1,Y1,X2,Y2  --wait MS  --hub 0|1  --auto 0|1  --rename  --refuse 0|1
  *   --room AREA_ID,0|1 (chosen for this panel or not)  --shot FILE.bmp  --log FILE (messages to and from the Hub)
  *   --boot MS (start again)  --wifi 0|1  --slow MS  --rooms 0|1  --update  --remove
+ *   --until live|scan|removed|lost (test Hub only: wait up to 30 s for it, else fail)
  *   --film DIR (every frame at 30 fps)  --stats (pixels redrawn per frame) */
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +17,15 @@
 #include "lvgl.h"
 #include "ui.h"
 #include "hub.h"
+#include "link.h"
+#include "port_mac.h"
+
+home_t *test_home(void);
+static bool live;                               /* a real connection to the test Hub */
+static home_t *shown_home;
+void panel_ask(ask_t what) { if (live) link_ask(what); else hub_ask(what); }
+void panel_pairing(pairing_t *out) { if (live) link_pairing(out); else hub_pairing(out); }
+static bool arrived(int ms) { return live ? link_poll(shown_home) : hub_tick(ms); }
 
 static uint32_t frame[PANEL_W * PANEL_H];
 static uint32_t now_ms;
@@ -55,7 +65,8 @@ static int write_bmp(const char *path) {
 static void run(int ms) {
     for (int t = 0; t < ms; t += 4) {
         now_ms += 4;
-        if (hub_tick(4)) ui_hub_changed();
+        if (live) SDL_Delay(4);                 /* a real Hub answers in real time */
+        if (arrived(4)) ui_hub_changed();
         struct timespec a, b;
         int before = frames;
         clock_gettime(CLOCK_MONOTONIC, &a);
@@ -75,6 +86,14 @@ static void run(int ms) {
         }
     }
 }
+static bool reached(const char *what) {
+    static pairing_t p;
+    link_pairing(&p);
+    bool scan = p.state == PAIR_SCAN;
+    port_wipe(&p, sizeof p);
+    return !strcmp(what, "scan") ? scan : !strcmp(what, "removed") ? shown_home->removed
+         : !strcmp(what, "lost") ? shown_home->link == LINK_NO_HUB : shown_home->hub_connected && shown_home->store.loaded;
+}
 static int script(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : "";
@@ -89,6 +108,7 @@ static int script(int argc, char **argv) {
             for (int k = 1; k <= 20; k++) { px = x1 + (x2 - x1) * k / 20; py = y1 + (y2 - y1) * k / 20; run(28); }
             run(60); down = false; run(40); i++;
         } else if (!strcmp(a, "--wait")) { run(atoi(v)); i++; }
+        else if (!strcmp(a, "--until")) { int k = 0; while (!reached(v) && k++ < 300) run(100); if (k > 300) { fprintf(stderr, "never: %s\n", v); return 3; } i++; }
         else if (!strcmp(a, "--hub")) { hub_connect(atoi(v)); ui_hub_changed(); i++; }
         else if (!strcmp(a, "--auto")) { hub_automatic(atoi(v)); ui_hub_changed(); i++; }
         else if (!strcmp(a, "--rename")) { hub_rename(); ui_hub_changed(); }
@@ -122,6 +142,7 @@ static int key_watch(void *u, SDL_Event *e) {
     return 0;
 }
 static void key(home_t *home, SDL_Keycode k) {
+    if (live) return;
     static bool refuse, slow, none;
     if (k == SDLK_h) hub_connect(!home->hub_connected);
     else if (k == SDLK_w) hub_wifi(!home->hub_connected);
@@ -149,11 +170,15 @@ static void backlight(int percent) {
 }
 
 int main(int argc, char **argv) {
-    home_t *home = sample_home();
+    int port = 0;
+    for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--test-hub")) port = i + 1 < argc && atoi(argv[i + 1]) ? atoi(argv[i + 1]) : 8449;
+    live = port > 0;
+    home_t *home = shown_home = live ? test_home() : sample_home();
     const char *sample = SAMPLE_DIR;           /* --all-types adds one of every other device kind */
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--all-types")) sample = SAMPLE_DIR "/all-types";
-    if (!hub_start(home, sample)) { fputs("sample data missing or damaged\n", stderr); return 1; }
-    bool setup = false, scripted = false;
+    if (live) { home_forget(home); port_hub(port); if (!link_start()) return 1; }
+    else if (!hub_start(home, sample)) { fputs("sample data missing or damaged\n", stderr); return 1; }
+    bool setup = live, scripted = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--script")) scripted = true;
         else if (!strcmp(argv[i], "--setup")) setup = true;
@@ -185,7 +210,7 @@ int main(int argc, char **argv) {
         ui_set_time(c->tm_hour, c->tm_min);
         if (pressed) { SDL_Keycode k = pressed; pressed = 0; key(home, k); }
         uint32_t now = SDL_GetTicks();
-        if (hub_tick((int)(now - now_ms))) ui_hub_changed();
+        if (arrived((int)(now - now_ms))) ui_hub_changed();
         now_ms = now;
         lv_timer_handler();
         SDL_Delay(4);

@@ -1,0 +1,434 @@
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include "link.h"
+#include "cJSON.h"
+#define ROUTE "/api/dinodia/panel/v1"
+#define QR_MS (5 * 60 * 1000)
+#define POLL_MS 4000                    /* a Hub allows 20 requests a minute */
+#define AGAIN_MS 5000                   /* until events exist, read the snapshot this often */
+#define FORGET_MS (24LL * 3600 * 1000)
+#define SMALL 4096
+#define LARGE (512 * 1024)
+
+/* ---- encoding ---- */
+static const char b64_url[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+static void to_b64(const uint8_t *in, size_t n, char *out) {
+    uint32_t v = 0; int bits = 0;
+    for (size_t i = 0; i < n; i++) {
+        v = v << 8 | in[i]; bits += 8;
+        while (bits >= 6) { bits -= 6; *out++ = b64_url[v >> bits & 63]; }
+    }
+    if (bits) *out++ = b64_url[v << (6 - bits) & 63];
+    *out = 0;
+}
+/* exactly n bytes, written the one correct way */
+static bool from_b64(const char *in, uint8_t *out, size_t n) {
+    if (!in || strlen(in) != (n * 8 + 5) / 6) return false;
+    uint32_t v = 0; int bits = 0; size_t at = 0;
+    for (; *in; in++) {
+        const char *p = strchr(b64_url, *in);
+        if (!p) return false;
+        v = v << 6 | (uint32_t)(p - b64_url); bits += 6;
+        if (bits >= 8) { bits -= 8; out[at++] = (uint8_t)(v >> bits); }
+    }
+    return !(v & ((1u << bits) - 1));
+}
+/* the Hub writes pins as sha256/ and ordinary base64 */
+static void to_pin(const uint8_t hash[32], char out[52]) {
+    strcpy(out, "sha256/");
+    to_b64(hash, 32, out + 7);
+    for (char *p = out + 7; *p; p++) *p = *p == '-' ? '+' : *p == '_' ? '/' : *p;
+    strcat(out, "=");
+}
+static bool good_pin(const char *pin) {
+    uint8_t hash[32]; char text[44];
+    if (!pin || strlen(pin) != 51 || strncmp(pin, "sha256/", 7) || pin[50] != '=' || strpbrk(pin, "-_")) return false;
+    memcpy(text, pin + 7, 43); text[43] = 0;
+    for (char *p = text; *p; p++) *p = *p == '+' ? '-' : *p == '/' ? '_' : *p;
+    return from_b64(text, hash, 32);
+}
+
+/* a list of parts, each with its length first */
+typedef struct { uint8_t data[1400]; size_t n; } parts_t;
+static void part(parts_t *p, const void *d, size_t n) {
+    if (p->n + 4 + n > sizeof p->data) abort();         /* every field has a checked maximum, so this cannot happen */
+    uint8_t *o = p->data + p->n;
+    o[0] = (uint8_t)(n >> 24); o[1] = (uint8_t)(n >> 16); o[2] = (uint8_t)(n >> 8); o[3] = (uint8_t)n;
+    if (n) memcpy(o + 4, d, n);
+    p->n += 4 + n;
+}
+static void part_text(parts_t *p, const char *s) { part(p, s, strlen(s)); }
+static void part_number(parts_t *p, int64_t v) { char t[24]; snprintf(t, sizeof t, "%lld", (long long)v); part_text(p, t); }
+
+/* ---- reading ---- */
+static const cJSON *get(const cJSON *o, const char *k) { return cJSON_GetObjectItemCaseSensitive(o, k); }
+static const char *text(const cJSON *o, const char *k) { const cJSON *v = get(o, k); return cJSON_IsString(v) ? v->valuestring : NULL; }
+static bool read_id(const cJSON *o, const char *k, char out[ID_SIZE]) {
+    const char *s = text(o, k);
+    if (!s || !*s || strlen(s) >= ID_SIZE) return false;
+    strcpy(out, s);
+    return true;
+}
+static bool read_count(const cJSON *o, const char *k, int64_t *out) {
+    const cJSON *v = get(o, k);
+    if (!cJSON_IsNumber(v) || v->valuedouble < 1 || v->valuedouble > 9007199254740991.0 || v->valuedouble != (double)(int64_t)v->valuedouble) return false;
+    *out = (int64_t)v->valuedouble;
+    return true;
+}
+static bool read_pin(const cJSON *j, pin_t *out) {
+    const char *pin = text(j, "pin");
+    if (!good_pin(pin) || !read_count(j, "generation", &out->generation)) return false;
+    strcpy(out->pin, pin);
+    return true;
+}
+static bool read_pins(const cJSON *j, pin_t *current, pin_t *next) {
+    const cJSON *n = get(j, "next");
+    *next = (pin_t){0};
+    return read_pin(get(j, "current"), current)
+        && (cJSON_IsNull(n) || (read_pin(n, next) && next->generation > current->generation && strcmp(next->pin, current->pin)));
+}
+
+/* ---- pairing ---- */
+void link_qr(const attempt_t *a, char out[96]) {
+    static const char letters[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    char secret[27], print[44]; uint8_t hash[32];
+    uint32_t v = 0; int bits = 0, at = 0;
+    for (int i = 0; i < 16; i++) {
+        v = v << 8 | a->secret[i]; bits += 8;
+        while (bits >= 5) { bits -= 5; secret[at++] = letters[v >> bits & 31]; }
+    }
+    secret[at++] = letters[v << (5 - bits) & 31];
+    secret[at] = 0;
+    port_sha256(a->public_key, PUBLIC_KEY, hash);
+    to_b64(hash, 32, print);
+    snprintf(out, 96, "DINODIA-PANEL:1:%s:%s", secret, print);
+    port_wipe(secret, sizeof secret);
+}
+char *link_request(const attempt_t *a) {
+    char key[128], nonce[48], out[256];
+    to_b64(a->public_key, PUBLIC_KEY, key); to_b64(a->nonce, 32, nonce);
+    snprintf(out, sizeof out, "{\"panelPublicKey\":\"%s\",\"panelNonce\":\"%s\"}", key, nonce);
+    return strdup(out);
+}
+static void proof(const attempt_t *a, const char *who, uint8_t out[32]) {
+    parts_t p = {0};
+    part_text(&p, who); part(&p, a->transcript, 32);
+    port_hmac(a->secret, 16, p.data, p.n, out);
+}
+bool link_answer(attempt_t *a, const char *json, const uint8_t seen[32]) {
+    cJSON *j = json ? cJSON_Parse(json) : NULL;
+    const cJSON *b = get(j, "binding");
+    trust_t t = {0};
+    uint8_t nonce[32], scope[32], given[32], right[32];
+    char pin[52];
+    to_pin(seen, pin);
+    bool ok = read_id(j, "pairingId", a->pairing_id) && read_id(b, "hubId", t.hub_id) && read_id(b, "installationId", t.installation_id)
+        && read_id(b, "homeId", t.home_id) && read_count(b, "identityGeneration", &t.identity_generation) && read_pins(get(j, "pins"), &t.current, &t.next)
+        && from_b64(text(j, "hubNonce"), nonce, 32) && from_b64(text(j, "scopeHash"), scope, 32) && from_b64(text(j, "hubProof"), given, 32)
+        && !strpbrk(a->pairing_id, "/?#% \r\n") && !strcmp(t.current.pin, pin);
+    cJSON_Delete(j);
+    if (!ok) return false;
+    parts_t p = {0};
+    part_text(&p, "dinodia-panel-pairing-v1"); part_text(&p, a->pairing_id);
+    part_text(&p, t.hub_id); part_text(&p, t.installation_id); part_text(&p, t.home_id); part_number(&p, t.identity_generation);
+    part(&p, a->public_key, PUBLIC_KEY);
+    part_text(&p, t.current.pin); part_number(&p, t.current.generation);
+    part_text(&p, t.next.pin);
+    if (t.next.pin[0]) part_number(&p, t.next.generation); else part_text(&p, "");
+    part(&p, a->nonce, 32); part(&p, nonce, 32); part(&p, scope, 32);
+    port_sha256(p.data, p.n, a->transcript);
+    proof(a, "hub", right);
+    if (!port_same(right, given, 32)) return false;
+    a->trust = t;
+    return true;
+}
+char *link_confirm(const attempt_t *a, port_key_t *key) {
+    uint8_t mac[32], signature[64]; char m[48], s[92], out[256];
+    proof(a, "panel", mac);
+    if (!port_sign(key, a->transcript, 32, signature)) return NULL;
+    to_b64(mac, 32, m); to_b64(signature, 64, s);
+    snprintf(out, sizeof out, "{\"panelProof\":\"%s\",\"signature\":\"%s\"}", m, s);
+    return strdup(out);
+}
+bool link_done(attempt_t *a, const char *json) {
+    cJSON *j = json ? cJSON_Parse(json) : NULL;
+    int64_t revision; uint8_t given[32], right[32]; char id[ID_SIZE];
+    bool ok = read_id(j, "panelId", id) && read_count(j, "viewRevision", &revision) && from_b64(text(j, "done"), given, 32);
+    cJSON_Delete(j);
+    if (!ok) return false;
+    parts_t p = {0};
+    part_text(&p, "done"); part(&p, a->transcript, 32); part_text(&p, id); part_number(&p, revision);
+    port_hmac(a->secret, 16, p.data, p.n, right);
+    if (!port_same(right, given, 32)) return false;
+    strcpy(a->trust.panel_id, id);
+    return true;
+}
+
+/* ---- after pairing ---- */
+size_t link_session_message(const trust_t *t, const char *json, char challenge_id[ID_SIZE], uint8_t out[1400]) {
+    cJSON *j = json ? cJSON_Parse(json) : NULL;
+    uint8_t nonce[32];
+    bool ok = read_id(j, "challengeId", challenge_id) && from_b64(text(j, "nonce"), nonce, 32);
+    cJSON_Delete(j);
+    if (!ok) return 0;
+    parts_t p = {0};
+    part_text(&p, "dinodia-panel-session-v1"); part_text(&p, t->hub_id); part_text(&p, t->installation_id); part_text(&p, t->home_id);
+    part_number(&p, t->identity_generation); part_text(&p, t->panel_id); part_text(&p, challenge_id); part(&p, nonce, 32);
+    memcpy(out, p.data, p.n);
+    return p.n;
+}
+bool link_seen(trust_t *t, const uint8_t seen[32]) {
+    char pin[52];
+    to_pin(seen, pin);
+    if (!strcmp(pin, t->current.pin)) return true;
+    if (!t->next.pin[0] || strcmp(pin, t->next.pin)) return false;
+    t->current = t->next;
+    t->next = (pin_t){0};
+    return true;
+}
+bool link_new_pins(trust_t *t, const char *json) {
+    cJSON *j = json ? cJSON_Parse(json) : NULL;
+    pin_t current, next;
+    bool ok = read_pins(get(j, "pins"), &current, &next) && current.generation == t->current.generation && !strcmp(current.pin, t->current.pin);
+    cJSON_Delete(j);
+    if (!ok) return false;
+    if (!next.pin[0]) return true;                      /* nothing announced: keep what is held */
+    if (t->next.pin[0] && next.generation <= t->next.generation) return next.generation == t->next.generation && !strcmp(next.pin, t->next.pin);
+    t->next = next;
+    return true;
+}
+
+/* ---- the connection's own thread ----
+ * Shared with the screens under `lock`; the trust, key and secret stay on this thread. */
+static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t nudge = PTHREAD_COND_INITIALIZER;
+static struct {
+    pairing_t pairing;
+    bool pair, hurry;                                   /* asked for by the screens */
+    link_t link;
+    char *snapshot, home_id[ID_SIZE], panel_id[ID_SIZE];
+    bool removed, forget, changed;
+} shared = { .link = LINK_JOINING };
+
+static int64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
+static void rest(int ms) {                              /* or until the screens ask for something */
+    struct timespec t;
+    clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_sec += ms / 1000; t.tv_nsec += (ms % 1000) * 1000000L;
+    if (t.tv_nsec >= 1000000000L) { t.tv_sec++; t.tv_nsec -= 1000000000L; }
+    pthread_mutex_lock(&lock);
+    while (!shared.pair && !shared.hurry) if (pthread_cond_timedwait(&nudge, &lock, &t)) break;
+    shared.hurry = false;
+    pthread_mutex_unlock(&lock);
+}
+static bool asked_to_pair(void) { pthread_mutex_lock(&lock); bool yes = shared.pair; pthread_mutex_unlock(&lock); return yes; }
+static void say_pairing(pair_state_t state, const char *qr) {
+    pthread_mutex_lock(&lock);
+    shared.pairing.state = state;
+    snprintf(shared.pairing.qr, sizeof shared.pairing.qr, "%s", qr ? qr : "");
+    if (qr) shared.pairing.count++;
+    pthread_mutex_unlock(&lock);
+}
+static void say_link(link_t link) {
+    pthread_mutex_lock(&lock);
+    if (shared.link != link) { shared.link = link; shared.changed = true; }
+    pthread_mutex_unlock(&lock);
+}
+
+typedef enum { WAIT, PAIRED, FRESH_CODE } outcome_t;
+/* Ask the Hub once. Only a Hub that proves the secret, on a connection whose certificate it names, gets the confirmation. */
+static outcome_t try_hub(attempt_t *a, port_key_t *key, int64_t until) {
+    uint8_t seen[32], again[32];
+    port_conn_t *c = port_connect(seen);
+    if (!c) return WAIT;
+    char *body = link_request(a), *reply = NULL;
+    int status = port_request(c, "POST", ROUTE "/pairing", NULL, body, SMALL, &reply);
+    free(body);
+    bool proved = status == 200 && link_answer(a, reply, seen);
+    free(reply); reply = NULL;
+    if (!proved) { port_close(c); return WAIT; }
+    char path[ID_SIZE + 64];
+    snprintf(path, sizeof path, ROUTE "/pairing/%s/confirm", a->pairing_id);
+    body = link_confirm(a, key);
+    outcome_t out = FRESH_CODE;
+    while (body && now_ms() < until && !asked_to_pair()) {
+        status = c ? port_request(c, "POST", path, NULL, body, SMALL, &reply) : -1;
+        if (status == 200) { if (link_done(a, reply)) out = PAIRED; break; }
+        if (status != -1 && status != 429 && status < 500) break;
+        /* the answer was lost: the very same confirmation, only to the very same certificate */
+        free(reply); reply = NULL;
+        port_close(c);
+        rest(POLL_MS);
+        c = port_connect(again);
+        if (c && !port_same(seen, again, 32)) { port_close(c); c = NULL; }
+    }
+    free(body); free(reply);
+    port_close(c);
+    return out;
+}
+static bool pair(trust_t *trust, port_key_t **key) {
+    pthread_mutex_lock(&lock);
+    shared.pair = false; shared.pairing.count = 0;
+    pthread_mutex_unlock(&lock);
+    say_pairing(PAIR_FINDING, NULL);
+    uint8_t seen[32];
+    port_conn_t *c = port_connect(seen);                /* is there a Hub at all? nothing is sent */
+    if (!c) { say_pairing(PAIR_NO_HUB, NULL); return false; }
+    port_close(c);
+    while (!asked_to_pair()) {
+        attempt_t a = {0};
+        port_key_t *k = port_key_new(a.public_key);
+        if (!k) return false;
+        port_random(a.secret, sizeof a.secret); port_random(a.nonce, sizeof a.nonce);
+        char qr[96];
+        link_qr(&a, qr);
+        say_pairing(PAIR_SCAN, qr);
+        port_wipe(qr, sizeof qr);
+        int64_t until = now_ms() + QR_MS;
+        outcome_t out = WAIT;
+        while (out == WAIT && now_ms() < until && !asked_to_pair()) {
+            out = try_hub(&a, k, until);
+            if (out == WAIT) rest(POLL_MS);
+        }
+        if (out == PAIRED) *trust = a.trust;
+        port_wipe(&a, sizeof a);
+        if (out == PAIRED) {
+            port_key_free(*key); *key = k;
+            pthread_mutex_lock(&lock);
+            strcpy(shared.home_id, trust->home_id); strcpy(shared.panel_id, trust->panel_id);
+            shared.forget = shared.changed = true; shared.removed = false; shared.link = LINK_JOINING;
+            free(shared.snapshot); shared.snapshot = NULL;
+            pthread_mutex_unlock(&lock);
+            say_pairing(PAIR_DONE, NULL);
+            return true;
+        }
+        port_key_free(k);
+    }
+    return false;
+}
+
+/* a new connection, used only if it shows a saved certificate */
+static port_conn_t *pinned(trust_t *t) {
+    uint8_t seen[32];
+    port_conn_t *c = port_connect(seen);
+    if (c && !link_seen(t, seen)) { port_close(c); return NULL; }
+    return c;
+}
+typedef enum { SIGNED_IN, NOT_NOW, REMOVED_HERE } sign_t;
+static sign_t sign_in(port_conn_t *c, trust_t *t, port_key_t *key, char session[44]) {
+    char *body = NULL, *reply = NULL, id[ID_SIZE], sig[92];
+    uint8_t message[1400], signature[64], raw[32];
+    sign_t out = NOT_NOW;
+    cJSON *j = cJSON_CreateObject();
+    cJSON_AddStringToObject(j, "panelId", t->panel_id);
+    body = cJSON_PrintUnformatted(j);
+    size_t n = port_request(c, "POST", ROUTE "/session/challenge", NULL, body, SMALL, &reply) == 200 ? link_session_message(t, reply, id, message) : 0;
+    cJSON_free(body); free(reply); reply = NULL;
+    if (n && port_sign(key, message, n, signature)) {
+        to_b64(signature, 64, sig);
+        cJSON_AddStringToObject(j, "challengeId", id);
+        cJSON_AddStringToObject(j, "signature", sig);
+        body = cJSON_PrintUnformatted(j);
+        int status = port_request(c, "POST", ROUTE "/session", NULL, body, SMALL, &reply);
+        cJSON_free(body);
+        cJSON *r = reply ? cJSON_Parse(reply) : NULL;
+        const char *given = text(r, "session"), *code = text(get(r, "error"), "code");
+        if (status == 200 && from_b64(given, raw, 32)) {
+            strcpy(session, given);
+            if (!link_new_pins(t, reply)) fputs("The Hub's certificate details conflict with the saved ones. Keeping the saved ones.\n", stderr);
+            out = SIGNED_IN;
+        } else if (status == 403 && code && !strcmp(code, "PANEL_REMOVED")) out = REMOVED_HERE;
+        cJSON_Delete(r);
+        if (reply) port_wipe(reply, strlen(reply));
+        free(reply);
+    }
+    cJSON_Delete(j);
+    return out;
+}
+static void *worker(void *unused) {
+    (void)unused;
+    trust_t trust = {0};
+    port_key_t *key = NULL;
+    char session[44] = "";
+    int64_t good = 0;
+    bool retried = false;
+    for (;;) {
+        if (asked_to_pair()) {
+            if (pair(&trust, &key)) { session[0] = 0; good = now_ms(); }
+            else if (!asked_to_pair()) rest(1 << 20);
+            continue;
+        }
+        if (!trust.panel_id[0]) { rest(1 << 20); continue; }
+        port_conn_t *c = pinned(&trust);
+        bool ok = false;
+        if (c && !session[0]) {
+            sign_t s = sign_in(c, &trust, key, session);
+            if (s == REMOVED_HERE) {                    /* said on a trusted connection, to a signed request */
+                port_close(c);
+                port_key_free(key); key = NULL;
+                port_wipe(&trust, sizeof trust);
+                pthread_mutex_lock(&lock);
+                shared.removed = shared.forget = shared.changed = true; shared.link = LINK_JOINING;
+                free(shared.snapshot); shared.snapshot = NULL;
+                pthread_mutex_unlock(&lock);
+                continue;
+            }
+        }
+        if (c && session[0]) {
+            char *reply = NULL;
+            int status = port_request(c, "GET", ROUTE "/snapshot", session, NULL, LARGE, &reply);
+            if (status == 200) {
+                pthread_mutex_lock(&lock);
+                free(shared.snapshot); shared.snapshot = reply;
+                shared.link = LINK_LIVE; shared.changed = true;
+                pthread_mutex_unlock(&lock);
+                reply = NULL; ok = true; retried = false; good = now_ms();
+            } else if (status == 401) {                 /* the session ended: sign in again at once, but only once */
+                port_wipe(session, sizeof session);
+                if (!retried) { retried = true; free(reply); port_close(c); continue; }
+            }
+            free(reply);
+        }
+        port_close(c);
+        if (!ok) {
+            say_link(LINK_NO_HUB);
+            if (now_ms() - good > FORGET_MS) { pthread_mutex_lock(&lock); shared.forget = shared.changed = true; pthread_mutex_unlock(&lock); }
+        }
+        rest(AGAIN_MS);
+    }
+    return NULL;
+}
+
+/* ---- what the screens call ---- */
+bool link_start(void) {
+    pthread_t t;
+    return !pthread_create(&t, NULL, worker, NULL) && !pthread_detach(t);
+}
+bool link_poll(home_t *home) {
+    pthread_mutex_lock(&lock);
+    bool changed = shared.changed, removed = shared.removed, forget = shared.forget;
+    char *snapshot = shared.snapshot, home_id[ID_SIZE], panel_id[ID_SIZE];
+    link_t link = shared.link;
+    strcpy(home_id, shared.home_id); strcpy(panel_id, shared.panel_id);
+    shared.snapshot = NULL; shared.changed = shared.forget = false;
+    pthread_mutex_unlock(&lock);
+    if (!changed) return false;
+    if (forget) home_forget(home);
+    home->removed = removed;
+    store_expect(&home->store, home_id, panel_id);
+    if (snapshot && !home_snapshot(home, snapshot)) link = LINK_NO_HUB;       /* not this Home or panel, or damaged */
+    free(snapshot);
+    home_link(home, link);
+    return true;
+}
+void link_ask(ask_t what) {
+    pthread_mutex_lock(&lock);
+    if (what == ASK_PAIR) { shared.pair = true; shared.pairing = (pairing_t){ .state = PAIR_FINDING }; }
+    else if (what == ASK_RECONNECT) { shared.hurry = true; shared.link = LINK_JOINING; shared.changed = true; }
+    pthread_cond_signal(&nudge);
+    pthread_mutex_unlock(&lock);
+}
+void link_pairing(pairing_t *out) { pthread_mutex_lock(&lock); *out = shared.pairing; pthread_mutex_unlock(&lock); }

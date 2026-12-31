@@ -15,7 +15,7 @@ static struct { cJSON *command; int age; bool accepted; } queue[32];
 static int queued, since_report, stream;
 static long long clock_ms;
 static bool refuse, wifi_lost, restarting;
-static int apply_ms = APPLY_MS, link_ms, update_ms = -1, plan_ms;
+static int pair_ms, apply_ms = APPLY_MS, link_ms, update_ms = -1, plan_ms;
 static FILE *log_file;
 int hub_commands;
 
@@ -153,7 +153,7 @@ static bool background(int ms) {
 bool hub_tick(int ms) {
     bool changed = background(ms);
     double before = get(snapshot, "sequence")->valuedouble;
-    clock_ms += ms;
+    clock_ms += ms; pair_ms = pair_ms > 1000000 ? pair_ms : pair_ms + ms;
     for (int i = 0; i < queued; i++) {
         queue[i].age += ms;
         if (!queue[i].accepted && queue[i].age >= ACCEPT_MS) { queue[i].accepted = true; send_result(queue[i].command, "accepted"); }
@@ -202,7 +202,17 @@ void hub_start_up(int ms) {
 void hub_update(void) { if (update_ms < 0) update_ms = 0; }
 void hub_remove(void) { hub_connect(false); hub_start_up(1 << 30); home->removed = true; restarting = false; }
 void hub_slow(int ms) { apply_ms = ms ? ms : APPLY_MS; }
-void panel_ask(ask_t what) {
+/* pairing: "Neighbour" has no Hub; on "Home Wi-Fi Guest" the first code runs out */
+void hub_pairing(pairing_t *out) {
+    bool gone = !strcmp(home->wifi, "Neighbour"), slow = !strcmp(home->wifi, "Home Wi-Fi Guest");
+    int first = slow ? 5000 : 0, t = pair_ms - 2200;
+    *out = (pairing_t){ .state = t < 0 ? PAIR_FINDING : gone ? PAIR_NO_HUB : t < first + 5000 ? PAIR_SCAN : PAIR_DONE };
+    if (out->state != PAIR_SCAN) return;
+    out->count = slow && t >= first ? 2 : 1;
+    snprintf(out->qr, sizeof out->qr, "DINODIA-PANEL:1:SAMP1E0N1Y0000000000000000:sample-only-%d-aaaaaaaaaaaaaaaaaaaaaaaaaaaaa", out->count);
+}
+void hub_ask(ask_t what) {
+    if (what == ASK_PAIR) { pair_ms = 0; return; }
     if (what == ASK_FLOOR_PLAN) { if (home->plan != PLAN_LOADING) { home->plan = PLAN_LOADING; plan_ms = 1600; } }
     else if (what == ASK_SETUP_DONE) { wifi_lost = false; hub_start_up(1200); }
     else if (!home->hub_connected) { home_link(home, LINK_JOINING); link_ms = 2200; restarting = true; wifi_lost = false; }   /* trying again works here */

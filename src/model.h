@@ -94,8 +94,12 @@ bool home_temperature(const home_t *home, float *average);   /* current radiator
 bool home_empty(const home_t *home);                         /* no room chosen for this panel */
 
 /* What the screens ask of the board (or the simulator). */
-typedef enum { ASK_RECONNECT, ASK_FLOOR_PLAN, ASK_SETUP_DONE } ask_t;
+typedef enum { ASK_RECONNECT, ASK_FLOOR_PLAN, ASK_SETUP_DONE, ASK_PAIR } ask_t;
 void panel_ask(ask_t what);
+/* Joining a Hub, after ASK_PAIR. The code is replaced by itself when it runs out; count goes up each time. */
+typedef enum { PAIR_FINDING, PAIR_NO_HUB, PAIR_SCAN, PAIR_DONE } pair_state_t;
+typedef struct { pair_state_t state; int count; char qr[96]; } pairing_t;
+void panel_pairing(pairing_t *out);
 
 /* Messages from the Hub. True if the screens need redrawing. */
 bool home_snapshot(home_t *home, const char *json);
