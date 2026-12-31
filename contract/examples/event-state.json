@@ -1,0 +1,37 @@
+{
+ "schemaVersion": "dinodia.v1",
+ "homeId": "home:example",
+ "streamId": "stream:example",
+ "sequence": 104,
+ "generatedAt": "2026-12-25T09:41:00.000Z",
+ "revision": 1,
+ "data": {
+  "deviceId": "device:kitchen-radiator",
+  "controlId": "control:target",
+  "homeId": "home:example",
+  "descriptorRevision": 1,
+  "revision": 2,
+  "observedAt": "2026-12-25T09:41:00.000Z",
+  "receivedAt": "2026-12-25T09:41:00.000Z",
+  "validUntil": "2026-12-25T09:48:00.000Z",
+  "quality": "fresh",
+  "value": 21.5,
+  "deviceAvailability": "online",
+  "analyticsActivity": "unknown",
+  "stateEvidenceVersion": 2,
+  "lastReported": {
+   "value": 21.5,
+   "observedAt": "2026-12-25T09:41:00.000Z",
+   "receivedAt": "2026-12-25T09:41:00.000Z",
+   "observationId": "a9c9e0010c088315be2bcc2f788bab306eb8ef066fc886b3d8d660e747db6504",
+   "sourceKey": "563c6bb5fb40dc3205b14ca052453ecf5bb1aaacec58b5f7ec5b029bd3081082",
+   "sourceGeneration": 1,
+   "provenance": "device_report"
+  },
+  "evidence": {
+   "status": "verified",
+   "guaranteeId": "guarantee:sample",
+   "policyRevision": 3
+  }
+ }
+}

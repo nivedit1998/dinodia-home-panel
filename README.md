@@ -82,6 +82,8 @@ Check the messages with the real Hub's validators:
     ./build/test_model /tmp/log.jsonl
     node scripts/check_contract.cjs "../Hub OS/Prod" /tmp/log.jsonl
 
+The proposed messages between the panel and Hub OS are in `contract/`.
+
 ## Devices
 
 Every device the Hub sends is shown, with the tenant app's picture for it: lights, radiators, boilers, plugs and switches, fans, blinds, speakers, sensors, locks and anything else. Radiators and boilers with a target get the heating dial; others get a tile, and an arrow opens each control (switch, slider, choices, button or reading). Locks are shown but never unlocked from the panel. Free-text controls are left to the phone. Limits per room: 8 tiles and 3 heaters; per device, 4 controls beyond the standard ones.

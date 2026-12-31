@@ -1,0 +1,26 @@
+{
+ "schemaVersion": "dinodia.v1",
+ "homeId": "home:example",
+ "revision": 7,
+ "floors": [
+  {
+   "level": 0,
+   "areas": [
+    {
+     "areaId": "area:hall",
+     "x": 0,
+     "y": 0,
+     "width": 12,
+     "height": 40
+    },
+    {
+     "areaId": "area:kitchen",
+     "x": 12,
+     "y": 0,
+     "width": 24,
+     "height": 24
+    }
+   ]
+  }
+ ]
+}

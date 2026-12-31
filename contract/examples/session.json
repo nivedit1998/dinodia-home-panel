@@ -1,0 +1,13 @@
+{
+ "request": {
+  "panelId": "panel:example",
+  "challengeId": "challenge:example",
+  "signature": "EXAMPLE"
+ },
+ "response": {
+  "session": "EXAMPLE",
+  "expiresAt": "2026-12-25T09:51:00.000Z",
+  "policyRevision": 3,
+  "nextSpkiPin": null
+ }
+}

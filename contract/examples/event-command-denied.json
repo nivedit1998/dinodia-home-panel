@@ -1,0 +1,16 @@
+{
+ "schemaVersion": "dinodia.v1",
+ "homeId": "home:example",
+ "streamId": "stream:example",
+ "sequence": 105,
+ "generatedAt": "2026-12-25T09:41:00.000Z",
+ "revision": 0,
+ "data": {
+  "commandId": "0b0e6a52-0000-4000-8000-000000000001",
+  "homeId": "home:example",
+  "status": "denied",
+  "acceptedAt": null,
+  "completedAt": null,
+  "errorCode": "AUTHORITY_CHANGED_BEFORE_DISPATCH"
+ }
+}

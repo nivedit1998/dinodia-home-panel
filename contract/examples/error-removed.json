@@ -1,0 +1,8 @@
+{
+ "error": {
+  "code": "PANEL_REMOVED",
+  "message": "This panel was removed",
+  "requestId": "0b0e6a52-0000-4000-8000-000000000003",
+  "retryable": false
+ }
+}

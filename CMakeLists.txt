@@ -18,7 +18,7 @@ file(GLOB PANEL_SOURCES CONFIGURE_DEPENDS src/*.c fonts/*.c)
 # cJSON v1.7.18, bundled; the board uses the same library from ESP-IDF
 add_library(cjson STATIC third_party/cjson/cJSON.c)
 target_include_directories(cjson PUBLIC third_party/cjson)
-add_compile_definitions(SAMPLE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/sim/data")
+add_compile_definitions(SAMPLE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/sim/data" CONTRACT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/contract/examples")
 
 add_executable(panel_sim sim/main.c sim/hub.c ${PANEL_SOURCES})
 target_include_directories(panel_sim PRIVATE src)

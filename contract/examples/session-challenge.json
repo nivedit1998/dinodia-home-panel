@@ -1,0 +1,10 @@
+{
+ "request": {
+  "panelId": "panel:example"
+ },
+ "response": {
+  "challengeId": "challenge:example",
+  "nonce": "ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8",
+  "expiresAt": "2026-12-25T09:42:00.000Z"
+ }
+}

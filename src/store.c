@@ -114,7 +114,9 @@ static bool read_device(const cJSON *j, stored_device_t *d) {
     int extras = 0;
     cJSON_ArrayForEach(c, get(j, "controls")) {
         const char *type = text(c, "valueType"), *role = text(c, "semanticRole");
-        if (!yes(c, "readable") || same(type, "text")) continue;      /* free text is left to the phone */
+        if (!yes(c, "readable")) continue;
+        /* free text is left to the phone; a type this panel does not know is left out */
+        if (!same(type, "boolean") && !same(type, "number") && !same(type, "option") && !same(type, "invoke")) continue;
         if (same(role, "active_heat_production")) d->produces_heat = true;
         int slot = SLOTS;
         for (int r = 0; r < ROLE_NAMED; r++) {

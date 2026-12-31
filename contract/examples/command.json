@@ -1,0 +1,11 @@
+{
+ "commandId": "0b0e6a52-0000-4000-8000-000000000001",
+ "homeId": "home:example",
+ "panelId": "panel:example",
+ "deviceId": "device:kitchen-radiator",
+ "controlId": "control:target",
+ "descriptorRevision": 1,
+ "value": 21.5,
+ "issuedAt": "2026-12-25T09:41:00.000Z",
+ "idempotencyKey": "0b0e6a52-0000-4000-8000-000000000002"
+}

@@ -1,0 +1,19 @@
+{
+ "schemaVersion": "dinodia.v1",
+ "homeId": "home:example",
+ "streamId": "stream:example",
+ "sequence": 100,
+ "generatedAt": "2026-12-25T09:41:00.000Z",
+ "revision": 0,
+ "data": {
+  "stateEvidenceVersion": 2,
+  "panel": {
+   "panelId": "panel:example",
+   "name": "Hall panel",
+   "policyRevision": 4
+  },
+  "areas": [],
+  "devices": [],
+  "states": []
+ }
+}

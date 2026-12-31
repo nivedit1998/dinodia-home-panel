@@ -21,6 +21,17 @@ static int slot(const device_t *d, const char *label) {
     return -1;
 }
 
+static char *example(const char *name) {
+    static char text[100000];
+    char path[600];
+    snprintf(path, sizeof path, "%s/%s.json", CONTRACT_DIR, name);
+    FILE *f = fopen(path, "rb");
+    assert(f);
+    text[fread(text, 1, sizeof text - 1, f)] = 0;
+    fclose(f);
+    return text;
+}
+
 int main(int argc, char **argv) {
     home = sample_home();
     floor_t *ground = &home->floors[0], *first = &home->floors[1];
@@ -171,6 +182,21 @@ int main(int argc, char **argv) {
     int boost = slot(&ensuite->devices[extractor], "Boost");
     assert(set_control(home, ensuite, extractor, boost, 0) && hub_commands == sent + 1); pass(600);
     assert(!ensuite->devices[extractor].pending);
+
+    /* the agreed Hub messages, with a kind of device and control this panel does not know */
+    static store_t c;
+    c = (store_t){0};
+    assert(store_snapshot(&c, example("snapshot")) && c.area_count == 2 && c.device_count == 5 && !strcmp(c.area[0].name, "Entrance"));
+    assert(!c.device[2].control[ROLE_TARGET].writable && c.device[2].control[ROLE_TARGET].known);      /* automatic boiler */
+    stored_device_t *later = &c.device[4];
+    assert(later->control[ROLE_POWER].writable && later->control[ROLE_NAMED].present && !later->control[ROLE_NAMED].writable);
+    assert(store_event(&c, example("event-command-applied")) && store_event(&c, example("event-state")) && !c.needs_snapshot);
+    assert(c.device[1].control[ROLE_TARGET].value == 21.5);
+    store_event(&c, example("event-catalog")); assert(c.needs_snapshot);
+    char *odd = example("snapshot"), *at = strstr(strstr(odd, "device:future"), "\"boolean\"");
+    memcpy(at, "\"vectors\"", 9);
+    c = (store_t){0};
+    assert(store_snapshot(&c, odd) && !c.device[4].control[ROLE_POWER].present && c.device[4].control[ROLE_NAMED].present);
 
     puts("model tests passed");
     return 0;

@@ -1,0 +1,12 @@
+{
+ "request": {
+  "panelNonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+ },
+ "response": {
+  "status": "waiting"
+ },
+ "test": {
+  "hubSpkiPin": "_nAoXtkql4L_UMHauFgbVU0GScrN0nz86OLvHDOps2I",
+  "digits": "870928"
+ }
+}

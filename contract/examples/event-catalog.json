@@ -1,0 +1,11 @@
+{
+ "schemaVersion": "dinodia.v1",
+ "homeId": "home:example",
+ "streamId": "stream:example",
+ "sequence": 107,
+ "generatedAt": "2026-12-25T09:41:00.000Z",
+ "revision": 0,
+ "data": {
+  "changed": "catalog"
+ }
+}
