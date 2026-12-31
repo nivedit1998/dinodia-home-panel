@@ -9,6 +9,7 @@
 
 void port_random(void *out, size_t n);
 void port_sha256(const void *in, size_t n, uint8_t out[32]);
+void port_sha1(const void *in, size_t n, uint8_t out[20]);          /* only for the WebSocket greeting */
 void port_hmac(const void *key, size_t key_n, const void *in, size_t n, uint8_t out[32]);
 bool port_same(const void *a, const void *b, size_t n);        /* takes the same time whatever differs */
 void port_wipe(void *p, size_t n);
@@ -25,4 +26,9 @@ port_conn_t *port_connect(uint8_t seen[32]);
 /* HTTP status, or -1 if there was no complete answer of at most `limit` bytes. No redirect is followed. Free *reply. */
 int port_request(port_conn_t *c, const char *method, const char *path, const char *bearer, const char *body, size_t limit, char **reply);
 void port_close(port_conn_t *c);
+/* the same connection, byte by byte, for the live feed */
+const char *port_host(void);                                         /* the Host header */
+bool port_ready(port_conn_t *c, int wait_ms);                        /* something to read, or it ended */
+bool port_read(port_conn_t *c, void *out, size_t n);                 /* all n bytes */
+bool port_write(port_conn_t *c, const void *in, size_t n);
 #endif

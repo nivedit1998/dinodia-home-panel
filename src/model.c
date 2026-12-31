@@ -227,6 +227,7 @@ bool home_event(home_t *home, const char *json) {
     arrange(home);
     return true;
 }
+void home_result(home_t *home, const char *json) { store_result(&home->store, json); arrange(home); }
 bool home_names(home_t *home, const char *json) {
     if (!store_names(&home->store, json)) return false;
     arrange(home);

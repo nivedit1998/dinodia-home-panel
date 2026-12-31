@@ -174,12 +174,13 @@ bool store_snapshot(store_t *s, const char *json) {
     const cJSON *data, *j;
     cJSON *root = open_envelope(json, &data);
     if (!root) return false;
-    const cJSON *names = get(get(data, "panel"), "deviceNames");
+    const cJSON *panel = get(data, "panel"), *names = get(panel, "deviceNames");
     store_t *n = calloc(1, sizeof *n);
     bool ok = n && cJSON_IsArray(get(data, "areas")) && cJSON_IsArray(get(data, "devices")) && cJSON_IsArray(get(data, "states"))
         && copy_id(n->home_id, text(root, "homeId")) && copy_id(n->stream_id, text(root, "streamId"))
         && (!s->home_id[0] || same(s->home_id, n->home_id))        /* one panel, one Home */
-        && (!s->panel_id[0] || same(s->panel_id, text(get(data, "panel"), "panelId")))
+        && (!s->panel_id[0] || same(s->panel_id, text(panel, "panelId")))
+        && (!s->panel_id[0] || number(panel, "viewRevision", 0) >= 1)
         && !(s->loaded && same(s->stream_id, n->stream_id) && number(root, "sequence", 0) < s->sequence);
     if (ok) {
         n->now_ms = when(text(root, "generatedAt"));
@@ -218,7 +219,12 @@ bool store_snapshot(store_t *s, const char *json) {
         memcpy(n->device_name, s->device_name, sizeof n->device_name); n->device_name_count = s->device_name_count;
         strcpy(n->membership_id, s->membership_id);
         strcpy(n->panel_id, s->panel_id);
-        n->boiler_automatic = s->boiler_automatic;
+        n->view_revision = (int64_t)number(panel, "viewRevision", 0);
+        n->boiler_automatic = panel ? false : s->boiler_automatic;
+        if (panel) cJSON_ArrayForEach(j, get(data, "devices")) {
+            const cJSON *c;
+            cJSON_ArrayForEach(c, get(j, "controls")) if (same(text(c, "unsupportedReason"), "automatic_heating")) n->boiler_automatic = true;
+        }
         n->send = s->send;
         n->loaded = true;
         memcpy(s, n, sizeof *s);
@@ -230,6 +236,7 @@ bool store_snapshot(store_t *s, const char *json) {
 
 static void read_result(store_t *s, const cJSON *j) {
     const char *id = text(j, "commandId"), *status = text(j, "status");
+    if (same(text(j, "errorCode"), "VIEW_CHANGED")) s->needs_snapshot = true;
     for (int i = 0; i < s->device_count; i++)
         for (int r = 0; r < SLOTS; r++) {
             control_t *c = &s->device[i].control[r];
@@ -240,6 +247,19 @@ static void read_result(store_t *s, const cJSON *j) {
                 else if (c->known && close_to(c->value, c->wanted)) c->waiting = false;
             } else if (!same(status, "accepted")) { c->waiting = false; c->failed_ms = FAILED_MS; }   /* show what the device reports */
         }
+}
+
+void store_result(store_t *s, const char *json) {
+    cJSON *j = json ? cJSON_Parse(json) : NULL;
+    if (j) read_result(s, j);
+    cJSON_Delete(j);
+}
+int store_waiting(const store_t *s, char id[8][40]) {
+    int n = 0;
+    for (int i = 0; i < s->device_count; i++)
+        for (int r = 0; r < SLOTS && n < 8; r++)
+            if (s->device[i].control[r].waiting && !s->device[i].control[r].applied) strcpy(id[n++], s->device[i].control[r].command_id);
+    return n;
 }
 
 bool store_event(store_t *s, const char *json) {
@@ -254,11 +274,13 @@ bool store_event(store_t *s, const char *json) {
     int64_t sequence = (int64_t)number(root, "sequence", 0);
     if (ok && !same(text(root, "streamId"), s->stream_id)) { s->needs_snapshot = true; ok = false; }
     if (ok && sequence <= s->sequence) ok = false;     /* already seen */
+    if (ok && s->panel_id[0] && sequence != s->sequence + 1) { s->needs_snapshot = true; ok = false; }     /* a panel's own numbers have no gaps */
     if (ok) {
         s->sequence = sequence;
         int64_t now = when(text(root, "generatedAt"));
         if (now > s->now_ms) s->now_ms = now;
         if (text(data, "commandId")) read_result(s, data);
+        else if (same(text(data, "changed"), "floorplan")) ;                /* step 4 */
         else if (text(data, "quality")) { if (!read_state(s, data)) s->needs_snapshot = true; }
         else s->needs_snapshot = true;                 /* devices or controls changed */
     }
@@ -304,7 +326,7 @@ static void make_id(char out[40]) {
 
 bool store_command(store_t *s, stored_device_t *d, int slot, double value) {
     control_t *c = &d->control[slot];
-    if (!s->loaded || !s->membership_id[0] || !d->installed || d->offline || !c->present || !c->writable) return false;
+    if (!s->loaded || s->needs_snapshot || !(s->panel_id[0] || s->membership_id[0]) || !d->installed || d->offline || !c->present || !c->writable) return false;
     if (c->kind == VAL_NUMBER) {                       /* the Hub refuses values off the control's own grid */
         value = value < c->min ? c->min : value > c->max ? c->max : value;
         value = c->min + round((value - c->min) / c->step) * c->step;
@@ -317,7 +339,10 @@ bool store_command(store_t *s, stored_device_t *d, int slot, double value) {
     cJSON *j = cJSON_CreateObject();
     cJSON_AddStringToObject(j, "commandId", id);
     cJSON_AddStringToObject(j, "homeId", s->home_id);
-    cJSON_AddStringToObject(j, "homeMembershipId", s->membership_id);
+    if (s->panel_id[0]) {
+        cJSON_AddStringToObject(j, "panelId", s->panel_id);
+        cJSON_AddNumberToObject(j, "viewRevision", (double)s->view_revision);
+    } else cJSON_AddStringToObject(j, "homeMembershipId", s->membership_id);
     cJSON_AddStringToObject(j, "deviceId", d->id);
     cJSON_AddStringToObject(j, "controlId", c->id);
     cJSON_AddNumberToObject(j, "descriptorRevision", d->revision);

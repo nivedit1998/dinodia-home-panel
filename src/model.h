@@ -104,6 +104,7 @@ void panel_pairing(pairing_t *out);
 /* Messages from the Hub. True if the screens need redrawing. */
 bool home_snapshot(home_t *home, const char *json);
 bool home_event(home_t *home, const char *json);
+void home_result(home_t *home, const char *json);
 bool home_names(home_t *home, const char *json);
 bool home_tick(home_t *home, int ms);
 void home_forget(home_t *home);                              /* back to an empty panel */

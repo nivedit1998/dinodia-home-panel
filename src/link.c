@@ -5,10 +5,15 @@
 #include <time.h>
 #include "link.h"
 #include "cJSON.h"
+#include "events.h"
 #define ROUTE "/api/dinodia/panel/v1"
 #define QR_MS (5 * 60 * 1000)
 #define POLL_MS 4000                    /* a Hub allows 20 requests a minute */
-#define AGAIN_MS 5000                   /* until events exist, read the snapshot this often */
+#define AGAIN_MS 5000                   /* after a failure */
+#define PING_MS 10000                   /* and as long again for an answer */
+#define RENEW_MS (9 * 60 * 1000)        /* sign in again before the Hub's 10 minutes are up */
+#define MAX_COMMANDS 8
+#define MAX_MESSAGES 256
 #define FORGET_MS (24LL * 3600 * 1000)
 #define SMALL 4096
 #define LARGE (512 * 1024)
@@ -209,8 +214,15 @@ static struct {
     pairing_t pairing;
     bool pair, hurry;                                   /* asked for by the screens */
     link_t link;
-    char *snapshot, home_id[ID_SIZE], panel_id[ID_SIZE];
+    char home_id[ID_SIZE], panel_id[ID_SIZE];
     bool removed, forget, changed;
+    struct { enum { SNAPSHOT, EVENT, RESULT } kind; char *json; } message[MAX_MESSAGES];     /* for the screens, in order */
+    int messages;
+    char *command[MAX_COMMANDS];                        /* from the screens, not sent yet */
+    int commands;
+    char question[MAX_COMMANDS][40];                    /* outcomes to ask for, once each */
+    int questions;
+    bool resnap, refused;                               /* the screens need a snapshot; they could not use the last one */
 } shared = { .link = LINK_JOINING };
 
 static int64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
@@ -236,6 +248,24 @@ static void say_link(link_t link) {
     pthread_mutex_lock(&lock);
     if (shared.link != link) { shared.link = link; shared.changed = true; }
     pthread_mutex_unlock(&lock);
+}
+
+static void clear_all(void) {                           /* with the lock */
+    while (shared.messages) free(shared.message[--shared.messages].json);
+    while (shared.commands) free(shared.command[--shared.commands]);
+    shared.questions = 0; shared.resnap = shared.refused = false;
+}
+static void hand_over(int kind, char *json) {           /* takes the text */
+    pthread_mutex_lock(&lock);
+    if (shared.messages == MAX_MESSAGES) { shared.resnap = true; free(json); }          /* the screens stopped reading */
+    else { shared.message[shared.messages].kind = kind; shared.message[shared.messages++].json = json; }
+    shared.changed = true;
+    pthread_mutex_unlock(&lock);
+}
+static void outcome(const char *id, const char *status) {
+    char t[120];
+    snprintf(t, sizeof t, "{\"commandId\":\"%s\",\"status\":\"%s\"}", id, status);
+    hand_over(RESULT, strdup(t));
 }
 
 typedef enum { WAIT, PAIRED, FRESH_CODE } outcome_t;
@@ -300,7 +330,7 @@ static bool pair(trust_t *trust, port_key_t **key) {
             pthread_mutex_lock(&lock);
             strcpy(shared.home_id, trust->home_id); strcpy(shared.panel_id, trust->panel_id);
             shared.forget = shared.changed = true; shared.removed = false; shared.link = LINK_JOINING;
-            free(shared.snapshot); shared.snapshot = NULL;
+            clear_all();
             pthread_mutex_unlock(&lock);
             say_pairing(PAIR_DONE, NULL);
             return true;
@@ -348,55 +378,159 @@ static sign_t sign_in(port_conn_t *c, trust_t *t, port_key_t *key, char session[
     cJSON_Delete(j);
     return out;
 }
+
+/* ---- once paired ---- */
+static trust_t trust;
+static port_key_t *key;
+static char session[44];
+static int64_t session_at, good_at;                     /* signed in; last known to be in touch */
+
+static bool command_id(const char *json, char id[40]) {
+    cJSON *j = cJSON_Parse(json);
+    const char *s = text(j, "commandId");
+    bool ok = s && strlen(s) == 36;
+    if (ok) strcpy(id, s);
+    cJSON_Delete(j);
+    return ok;
+}
+/* Send what is waiting, once each. False: an answer was lost, so the snapshot and then the outcome must be read. */
+static bool send_commands(void) {
+    port_conn_t *c = NULL;
+    bool ok = true;
+    for (;;) {
+        pthread_mutex_lock(&lock);
+        char *body = shared.commands ? shared.command[0] : NULL;
+        if (body) memmove(shared.command, shared.command + 1, (size_t)--shared.commands * sizeof *shared.command);
+        pthread_mutex_unlock(&lock);
+        if (!body) break;
+        char id[40] = "", *reply = NULL, back[40] = "";
+        command_id(body, id);
+        if (!c) c = pinned(&trust);
+        if (!c) { outcome(id, "failed"); free(body); continue; }          /* nothing was sent */
+        int status = port_request(c, "POST", ROUTE "/commands", session, body, SMALL, &reply);
+        free(body);
+        if (status == -1) { ok = false; break; }
+        if (status / 100 == 2 && command_id(reply, back) && !strcmp(id, back)) { hand_over(RESULT, reply); continue; }
+        free(reply);
+        outcome(id, "failed");
+    }
+    port_close(c);
+    return ok;
+}
+static void ask_outcomes(void) {
+    char id[MAX_COMMANDS][40]; int n;
+    pthread_mutex_lock(&lock);
+    n = shared.questions; memcpy(id, shared.question, sizeof id); shared.questions = 0;
+    pthread_mutex_unlock(&lock);
+    port_conn_t *c = n ? pinned(&trust) : NULL;
+    for (int i = 0; c && i < n; i++) {
+        char path[100], back[40] = "", *reply = NULL;
+        snprintf(path, sizeof path, ROUTE "/commands/%s", id[i]);
+        int status = port_request(c, "GET", path, session, NULL, SMALL, &reply);
+        if (status == 200 && command_id(reply, back) && !strcmp(id[i], back)) { hand_over(RESULT, reply); continue; }
+        free(reply);
+        outcome(id[i], "uncertain");
+        if (status == -1) break;
+    }
+    port_close(c);
+}
+static void removed_here(void) {
+    port_key_free(key); key = NULL;
+    port_wipe(&trust, sizeof trust); port_wipe(session, sizeof session);
+    pthread_mutex_lock(&lock);
+    clear_all();
+    shared.removed = shared.forget = shared.changed = true; shared.link = LINK_JOINING;
+    pthread_mutex_unlock(&lock);
+}
+/* Sign in if needed, hand over a snapshot and open the feed that continues from it. */
+typedef enum { OPEN, FAILED, SESSION_OVER, AGAIN, NO_FEED } visit_t;
+static visit_t visit(port_conn_t **feed) {
+    char *reply = NULL, path[ID_SIZE * 3 + 100];
+    port_conn_t *c = pinned(&trust);
+    if (!c) return FAILED;
+    if (!session[0]) {
+        sign_t in = sign_in(c, &trust, key, session);
+        if (in != SIGNED_IN) { port_close(c); if (in == REMOVED_HERE) removed_here(); return FAILED; }
+        session_at = now_ms();
+    }
+    int status = port_request(c, "GET", ROUTE "/snapshot", session, NULL, LARGE, &reply);
+    port_close(c);
+    if (status != 200) { free(reply); return status == 401 ? SESSION_OVER : FAILED; }
+    cJSON *j = cJSON_Parse(reply);
+    const char *stream = text(j, "streamId");
+    const cJSON *after = get(j, "sequence");
+    bool ok = stream && strlen(stream) < ID_SIZE && cJSON_IsNumber(after);
+    int n = snprintf(path, sizeof path, ROUTE "/events?stream=");
+    for (const char *p = stream; ok && *p; p++) n += snprintf(path + n, sizeof path - (size_t)n, strchr("-_.", *p) || (*p >= '0' && *p <= '9') || ((*p | 32) >= 'a' && (*p | 32) <= 'z') ? "%c" : "%%%02X", (unsigned char)*p);
+    if (ok) snprintf(path + n, sizeof path - (size_t)n, "&after=%.0f", after->valuedouble);
+    cJSON_Delete(j);
+    if (!ok) { free(reply); return FAILED; }
+    pthread_mutex_lock(&lock); shared.resnap = shared.refused = false; pthread_mutex_unlock(&lock);
+    hand_over(SNAPSHOT, reply);
+    c = pinned(&trust);
+    if (!c) return FAILED;
+    status = events_open(c, path, session);
+    if (status == 101) { *feed = c; return OPEN; }
+    port_close(c);
+    return status == 401 ? SESSION_OVER : status == 409 ? AGAIN : status == 404 ? NO_FEED : FAILED;
+}
+/* Stay on the feed until it ends or a new snapshot is needed. */
+static visit_t follow(port_conn_t *feed) {
+    int64_t heard = now_ms(), pinged = heard;
+    for (;;) {
+        char *event; int code;
+        feed_t f = events_next(feed, 30, &event, &code);
+        int64_t t = now_ms();
+        if (f == FEED_CLOSED) return code == 4401 ? SESSION_OVER : AGAIN;
+        if (f == FEED_TEXT) hand_over(EVENT, event);
+        pthread_mutex_lock(&lock);
+        bool stop = shared.pair, again = shared.resnap, refused = shared.refused, work = shared.commands, ask = shared.questions;
+        shared.hurry = false;
+        pthread_mutex_unlock(&lock);
+        if (stop) return AGAIN;
+        if (refused) return FAILED;
+        if (again) return AGAIN;
+        if (work && !send_commands()) return AGAIN;
+        if (ask) ask_outcomes();
+        if (!work && t - session_at > RENEW_MS) return SESSION_OVER;
+        t = now_ms();
+        if (f == FEED_TEXT || events_heard()) heard = pinged = good_at = t;
+        else if (t - heard > 2 * PING_MS) return FAILED;
+        else if (t - pinged > PING_MS) { pinged = t; if (!events_ping(feed)) return AGAIN; }
+    }
+}
 static void *worker(void *unused) {
     (void)unused;
-    trust_t trust = {0};
-    port_key_t *key = NULL;
-    char session[44] = "";
-    int64_t good = 0;
-    bool retried = false;
+    bool renewed = false;                               /* a new session did not help once already */
     for (;;) {
         if (asked_to_pair()) {
-            if (pair(&trust, &key)) { session[0] = 0; good = now_ms(); }
+            if (pair(&trust, &key)) { port_wipe(session, sizeof session); good_at = now_ms(); }
             else if (!asked_to_pair()) rest(1 << 20);
             continue;
         }
         if (!trust.panel_id[0]) { rest(1 << 20); continue; }
-        port_conn_t *c = pinned(&trust);
-        bool ok = false;
-        if (c && !session[0]) {
-            sign_t s = sign_in(c, &trust, key, session);
-            if (s == REMOVED_HERE) {                    /* said on a trusted connection, to a signed request */
-                port_close(c);
-                port_key_free(key); key = NULL;
-                port_wipe(&trust, sizeof trust);
-                pthread_mutex_lock(&lock);
-                shared.removed = shared.forget = shared.changed = true; shared.link = LINK_JOINING;
-                free(shared.snapshot); shared.snapshot = NULL;
-                pthread_mutex_unlock(&lock);
-                continue;
-            }
+        port_conn_t *feed = NULL;
+        int64_t started = now_ms();
+        visit_t v = visit(&feed);
+        if (!trust.panel_id[0]) continue;
+        if (v == OPEN) {
+            good_at = now_ms(); renewed = false;
+            say_link(LINK_LIVE);
+            v = follow(feed);
+            port_close(feed);
+        } else if (v == NO_FEED) {                      /* a test Hub from step 2: view only, read again now and then */
+            good_at = now_ms(); renewed = false;
+            say_link(LINK_LIVE);
+            rest(AGAIN_MS);
+            continue;
         }
-        if (c && session[0]) {
-            char *reply = NULL;
-            int status = port_request(c, "GET", ROUTE "/snapshot", session, NULL, LARGE, &reply);
-            if (status == 200) {
-                pthread_mutex_lock(&lock);
-                free(shared.snapshot); shared.snapshot = reply;
-                shared.link = LINK_LIVE; shared.changed = true;
-                pthread_mutex_unlock(&lock);
-                reply = NULL; ok = true; retried = false; good = now_ms();
-            } else if (status == 401) {                 /* the session ended: sign in again at once, but only once */
-                port_wipe(session, sizeof session);
-                if (!retried) { retried = true; free(reply); port_close(c); continue; }
-            }
-            free(reply);
-        }
-        port_close(c);
-        if (!ok) {
-            say_link(LINK_NO_HUB);
-            if (now_ms() - good > FORGET_MS) { pthread_mutex_lock(&lock); shared.forget = shared.changed = true; pthread_mutex_unlock(&lock); }
-        }
+        if (v == SESSION_OVER) { port_wipe(session, sizeof session); if (!renewed) { renewed = true; continue; } v = FAILED; }
+        if (v == AGAIN) { if (now_ms() - started < 1000) rest(1000); continue; }
+        pthread_mutex_lock(&lock);                      /* out of touch: nothing waits to be sent later */
+        while (shared.commands) free(shared.command[--shared.commands]);
+        pthread_mutex_unlock(&lock);
+        say_link(LINK_NO_HUB);
+        if (now_ms() - good_at > FORGET_MS) { pthread_mutex_lock(&lock); clear_all(); shared.forget = shared.changed = true; pthread_mutex_unlock(&lock); }
         rest(AGAIN_MS);
     }
     return NULL;
@@ -407,21 +541,50 @@ bool link_start(void) {
     pthread_t t;
     return !pthread_create(&t, NULL, worker, NULL) && !pthread_detach(t);
 }
-bool link_poll(home_t *home) {
+static bool queue_command(const char *json) {
     pthread_mutex_lock(&lock);
-    bool changed = shared.changed, removed = shared.removed, forget = shared.forget;
-    char *snapshot = shared.snapshot, home_id[ID_SIZE], panel_id[ID_SIZE];
+    bool ok = shared.link == LINK_LIVE && shared.commands < MAX_COMMANDS && (shared.command[shared.commands] = strdup(json));
+    if (ok) shared.commands++;
+    pthread_mutex_unlock(&lock);
+    return ok;
+}
+bool link_poll(home_t *home) {
+    static struct { int kind; char *json; } in[MAX_MESSAGES];
+    pthread_mutex_lock(&lock);
+    bool changed = shared.changed, removed = shared.removed, forget = shared.forget, fresh = false, refused = false;
+    int count = shared.messages;
     link_t link = shared.link;
+    char home_id[ID_SIZE], panel_id[ID_SIZE];
     strcpy(home_id, shared.home_id); strcpy(panel_id, shared.panel_id);
-    shared.snapshot = NULL; shared.changed = shared.forget = false;
+    for (int i = 0; i < count; i++) { in[i].kind = shared.message[i].kind; in[i].json = shared.message[i].json; }
+    shared.messages = 0; shared.changed = shared.forget = false;
     pthread_mutex_unlock(&lock);
     if (!changed) return false;
     if (forget) home_forget(home);
     home->removed = removed;
+    home->store.send = queue_command;
     store_expect(&home->store, home_id, panel_id);
-    if (snapshot && !home_snapshot(home, snapshot)) link = LINK_NO_HUB;       /* not this Home or panel, or damaged */
-    free(snapshot);
-    home_link(home, link);
+    for (int i = 0; i < count; i++) {
+        if (in[i].kind == SNAPSHOT) { refused = !home_snapshot(home, in[i].json); fresh = !refused; }
+        else if (in[i].kind == EVENT) home_event(home, in[i].json);
+        else home_result(home, in[i].json);
+        free(in[i].json);
+    }
+    pthread_mutex_lock(&lock);
+    if (refused) shared.refused = true;                 /* not this Home or panel, or damaged */
+    else if (home->store.needs_snapshot) shared.resnap = true;
+    if (fresh) {                                        /* ask what became of commands already sent */
+        char id[8][40], queued[40];
+        int n = store_waiting(&home->store, id);
+        shared.questions = 0;
+        for (int i = 0; i < n; i++) {
+            bool unsent = false;
+            for (int k = 0; k < shared.commands; k++) unsent |= command_id(shared.command[k], queued) && !strcmp(queued, id[i]);
+            if (!unsent) strcpy(shared.question[shared.questions++], id[i]);
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    home_link(home, refused ? LINK_NO_HUB : link);
     return true;
 }
 void link_ask(ask_t what) {

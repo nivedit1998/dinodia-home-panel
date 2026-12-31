@@ -1,6 +1,7 @@
 /* The Mac's side of src/port.h, with OpenSSL 3. Talks to one address, set by port_hub(). Keys live in memory only. */
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,10 +22,13 @@
 #define WAIT_S 5
 
 static int hub_port;
-void port_hub(int port) { hub_port = port; signal(SIGPIPE, SIG_IGN); }
+static char host[32];
+void port_hub(int port) { hub_port = port; snprintf(host, sizeof host, "127.0.0.1:%d", port); signal(SIGPIPE, SIG_IGN); }
+const char *port_host(void) { return host; }
 
 void port_random(void *out, size_t n) { if (RAND_bytes(out, (int)n) != 1) abort(); }
 void port_sha256(const void *in, size_t n, uint8_t out[32]) { if (!EVP_Digest(in, n, out, NULL, EVP_sha256(), NULL)) abort(); }
+void port_sha1(const void *in, size_t n, uint8_t out[20]) { if (!EVP_Digest(in, n, out, NULL, EVP_sha1(), NULL)) abort(); }
 void port_hmac(const void *key, size_t key_n, const void *in, size_t n, uint8_t out[32]) { if (!HMAC(EVP_sha256(), key, (int)key_n, in, n, out, NULL)) abort(); }
 bool port_same(const void *a, const void *b, size_t n) { return !CRYPTO_memcmp(a, b, n); }
 void port_wipe(void *p, size_t n) { OPENSSL_cleanse(p, n); }
@@ -100,10 +104,16 @@ static bool read_size(const char *t, int base, size_t limit, size_t *out) {
     *out = (size_t)v;
     return true;
 }
+bool port_ready(port_conn_t *c, int ms) {
+    struct pollfd p = { .fd = c->fd, .events = POLLIN };
+    return SSL_pending(c->ssl) > 0 || poll(&p, 1, ms) > 0;
+}
+bool port_read(port_conn_t *c, void *out, size_t n) { return read_all(c->ssl, out, n); }
+bool port_write(port_conn_t *c, const void *in, size_t n) { return SSL_write(c->ssl, in, (int)n) == (int)n; }
 int port_request(port_conn_t *c, const char *method, const char *path, const char *bearer, const char *body, size_t limit, char **reply) {
     char head[1024], line[1024];
     size_t n = 0, total = 0, length = body ? strlen(body) : 0;
-    int status, used = snprintf(head, sizeof head, "%s %s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nX-Dinodia-Panel-Contract: 1\r\n%s%s%s", method, path, hub_port,
+    int status, used = snprintf(head, sizeof head, "%s %s HTTP/1.1\r\nHost: %s\r\nX-Dinodia-Panel-Contract: 1\r\n%s%s%s", method, path, host,
                                 bearer ? "Authorization: Bearer " : "", bearer ? bearer : "", bearer ? "\r\n" : "");
     if (body) used += snprintf(head + used, sizeof head - (size_t)used, "Content-Type: application/json\r\nContent-Length: %zu\r\n", length);
     *reply = NULL;

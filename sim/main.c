@@ -8,6 +8,7 @@
  *   --room AREA_ID,0|1 (chosen for this panel or not)  --shot FILE.bmp  --log FILE (messages to and from the Hub)
  *   --boot MS (start again)  --wifi 0|1  --slow MS  --rooms 0|1  --update  --remove
  *   --until live|scan|removed|lost (test Hub only: wait up to 30 s for it, else fail)
+ *   --see TEXT (test Hub only: wait up to 25 s until the state in words, see words(), contains TEXT; prints "saw TEXT")
  *   --film DIR (every frame at 30 fps)  --stats (pixels redrawn per frame) */
 #include <stdio.h>
 #include <stdlib.h>
@@ -94,6 +95,27 @@ static bool reached(const char *what) {
     return !strcmp(what, "scan") ? scan : !strcmp(what, "removed") ? shown_home->removed
          : !strcmp(what, "lost") ? shown_home->link == LINK_NO_HUB : shown_home->hub_connected && shown_home->store.loaded;
 }
+/* what the panel holds, for tests: "live | Hallway: Hall light on 35%; | Study: Radiator 21.0 now 19.5;" */
+static const char *words(void) {
+    static char t[8000];
+    int n = snprintf(t, sizeof t, "%s", shown_home->removed ? "removed" : shown_home->hub_connected ? "live" : shown_home->link == LINK_NO_HUB ? "lost" : "joining");
+    for (int f = 0; f < shown_home->floor_count; f++) for (int i = 0; i < shown_home->floors[f].room_count; i++) {
+        const room_t *r = &shown_home->floors[f].rooms[i];
+        if (!r->shown) continue;
+        n += snprintf(t + n, sizeof t - (size_t)n, " | %s:", r->name);
+        for (int k = 0; k < r->device_count; k++) {
+            const device_t *d = &r->devices[k];
+            n += snprintf(t + n, sizeof t - (size_t)n, " %s %s", d->name, d->offline ? "offline" : !d->has_power ? d->info : !d->known ? "unknown" : d->on ? "on" : "off");
+            if (d->on && d->level != NONE) n += snprintf(t + n, sizeof t - (size_t)n, " %d%%", d->level);
+            n += snprintf(t + n, sizeof t - (size_t)n, "%s%s;", d->pending ? " waiting" : "", d->failed ? " failed" : "");
+        }
+        for (int k = 0; k < r->heat_count; k++) {
+            const heat_t *h = &r->heat[k];
+            n += snprintf(t + n, sizeof t - (size_t)n, " %s %.1f now %.1f%s%s%s;", h->name, (double)h->target, (double)h->temp, h->offline ? " offline" : "", h->pending ? " waiting" : "", h->failed ? " failed" : "");
+        }
+    }
+    return t;
+}
 static int script(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i], *v = i + 1 < argc ? argv[i + 1] : "";
@@ -109,6 +131,12 @@ static int script(int argc, char **argv) {
             run(60); down = false; run(40); i++;
         } else if (!strcmp(a, "--wait")) { run(atoi(v)); i++; }
         else if (!strcmp(a, "--until")) { int k = 0; while (!reached(v) && k++ < 300) run(100); if (k > 300) { fprintf(stderr, "never: %s\n", v); return 3; } i++; }
+        else if (!strcmp(a, "--see")) {
+            int k = 0;
+            while (!strstr(words(), v) && k++ < 1100) run(20);
+            if (k > 1100) { fprintf(stderr, "never saw: %s\nlast: %s\n", v, words()); return 3; }
+            printf("saw %s\n", v); fflush(stdout); i++;
+        }
         else if (!strcmp(a, "--hub")) { hub_connect(atoi(v)); ui_hub_changed(); i++; }
         else if (!strcmp(a, "--auto")) { hub_automatic(atoi(v)); ui_hub_changed(); i++; }
         else if (!strcmp(a, "--rename")) { hub_rename(); ui_hub_changed(); }
