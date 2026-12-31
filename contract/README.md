@@ -1,6 +1,6 @@
 # Panel and Hub messages, version 1
 
-**Draft 3, after Codex's second review; not agreed yet. Nothing in Hub OS implements this.** Examples are in `examples/`; all are made up. `node contract/check.cjs "../Hub OS/Dev"` checks them with the Hub's own validators and the panel's strict schema (`contract/schema.cjs`), including messages that must be refused.
+**Draft 4, after Codex's third review; not agreed yet. Nothing in Hub OS implements this.** Examples are in `examples/`; all are made up. `node contract/check.cjs "../Hub OS/Dev"` checks them with the Hub's own validators and the panel's strict schema (`contract/schema.cjs`), including messages that must be refused.
 
 ## Principles
 
@@ -77,24 +77,36 @@ As a `dinodia.v1` command with `panelId` and `viewRevision` in place of `homeMem
 
 ## Pairing
 
-**The panel shows a QR code; the operator scans it in Hub OS.** The QR carries a random one-time secret straight from the panel to the operator's signed-in Hub page, so it never crosses the network before the two sides use it to prove themselves. It is 128 random bits, too many to guess or search, so no password protocol is needed. Hub OS already reads QR photos for Matter, and LVGL draws them.
+**The panel shows a QR code; the operator scans it in Hub OS.** The QR carries a random one-time secret from the panel to the operator's signed-in Hub page. The secret travels only in that authenticated operator request. It is never sent in a panel's discovery or pairing request. At 128 random bits it cannot be guessed or searched, so no password protocol is needed.
 
-1. The panel makes a new P-256 key and a 16-byte secret `S`, and shows `DINODIA-PANEL:1:<S>` as a QR (`S` as 26 Crockford base32 characters, also written underneath for a computer without a camera). It lasts 5 minutes, then a new one is drawn.
-2. In Hub OS a currently authorised operator opens **Add panel**, chooses a name and rooms, and scans the QR. The Hub keeps `S`, the room choice and that operator session together, in memory, for 5 minutes. One at a time.
-3. The panel asks every Hub it finds by mDNS: `POST /pairing` with its public key and `panelNonce`. mDNS is only a hint. A Hub with no open Add panel answers 404.
-4. The Hub answers with `pairingId`, `hubNonce`, `binding`, `pins` and `hubProof = HMAC-SHA256(S, "hub" | T)`. **The Hub proves itself first.** The panel continues only if the proof is right and `pins.current` is the key of the certificate on this very connection. So with two Hubs in one building it finds the right one by itself, and it gives nothing useful to a false one.
-5. The panel sends `confirm` with `panelProof = HMAC-SHA256(S, "panel" | T)` and a signature over `T` with its key. The Hub checks both, checks that the operator is still authorised, and in one write saves the panel with its key, binding and rooms and uses up `S`.
-6. The Hub answers with `panelId`, `viewRevision` and `done = HMAC-SHA256(S, "done" | T | panelId | viewRevision)`. Only now does the panel save its trust, and `S` is erased on both sides.
+1. The panel makes a new P-256 key and a 16-byte secret `S`, and shows the QR `DINODIA-PANEL:1:<S>:<F>`: `S` as 26 Crockford base32 characters, `F` the SHA-256 of its public key. It lasts 5 minutes, then a new key and QR are made. There is no typed version.
+2. A currently authorised operator opens **Add panel** on the intended Hub, chooses a name and rooms, and scans.
+   - Before it takes the QR the Hub checks a verified HTTPS operator session, current authority for this Home, and its usual CSRF and origin rules.
+   - The page reads the photo in the browser and sends only the text, in a request body of at most 1 KB. The photo never leaves the browser. Neither photo nor secret goes into a URL, log, telemetry, cloud relay or storage.
+   - The Hub keeps `S`, `F`, the choices and the operator session in memory for 5 minutes. One at a time; a second scan replaces the first, which is then refused.
+3. The panel asks every Hub it finds by mDNS: `POST /pairing` with its public key and `panelNonce`. mDNS is only a hint. A Hub with no open Add panel, or whose `F` is not this key's, answers 404.
+4. The Hub answers with `pairingId`, `hubNonce`, `binding`, `pins`, `scopeHash` and `hubProof = HMAC-SHA256(S, "hub" | T)`. **The Hub proves itself first.** The panel continues only if the proof is right and `pins.current` equals the SPKI hash of the certificate this connection's TLS handshake proved. With two Hubs in one building it finds the right one by itself, and gives nothing useful to a false one.
+5. The panel sends `confirm` with `panelProof = HMAC-SHA256(S, "panel" | T)` and a signature over `T`. The Hub checks both, checks the key against `F` again and that the operator is still authorised. One durable write then saves the panel (key, binding, rooms) and uses up the enrolment. **That write is the commit.**
+6. The Hub answers with `panelId`, `viewRevision` and `done = HMAC-SHA256(S, "done" | T | panelId | viewRevision)`, then erases `S`. The panel checks `done`, saves its trust in one write, and erases `S`.
+
+**Before trust.** On a connection not yet matched to a saved pin the panel sends only steps 3 and 5, and step 5 only after step 4 passed on that same connection. No redirects, no plain HTTP, no other request. It then closes that connection and opens a new one, checked against the saved pin, for its first sign-in and snapshot.
+
+**Lost final answer.** The Hub keeps, in memory for the rest of the 5 minutes, only the SHA-256 of the accepted `confirm` body and the answer it already worked out. The same body gets that same answer while the panel is still paired and the operator session, Home binding and rooms are unchanged. The panel keeps `S` in memory until `done` is verified or time runs out, and may repeat `confirm` on a new connection only if its certificate matches the one proved in step 4. A removal, restart, rooms or owner change, or time-out clears the kept answer.
 
 | If | Then |
 |---|---|
-| Operator cancels, signs out or loses authority; 5 minutes pass; Hub restarts | Nothing is saved. The panel draws a new QR |
+| Before the commit: operator cancels, signs out or loses authority; 5 minutes pass; Hub restarts | Nothing is saved. The panel makes a new QR |
+| After the commit, and the answer never arrives | The panel makes a new key and QR. The old entry stays listed as "never connected" for the operator to remove. It never becomes a second working panel, because its key is gone |
+| A removed panel repeats `confirm` | Refused. Nothing brings a removed entry back |
 | A Hub's proof is wrong | The panel ignores that Hub |
-| Wrong `panelProof` or signature | Refused; 5 in all end the attempt |
-| Two panels, or two confirmations, at once | `S` is used up in one write: the first valid one wins, others get 409 |
-| Final answer lost | The same `confirm`, byte for byte, gets the same answer for 5 minutes, held in memory, and only while that panel is still paired. After a removal, restart or time-out it is refused, the panel draws a new QR, and the operator sees an unused panel to remove |
+| Wrong `panelProof`, signature or key | Refused; 5 in all end the attempt |
+| Two confirmations at once | The commit is one write: the first valid one wins, others get 409 |
 
-Limits: 4 open connections, 4 KB per message, 20 requests a minute. Someone who can photograph the panel's screen during those 5 minutes is inside the home and outside what this protects against; the operator sees the added panel at once and can remove it.
+Limits: 4 open connections, 4 KB per message, 20 requests a minute. Anyone who can see the QR in those 5 minutes, including through a camera or a shared screen, is trusted; the operator sees the added panel and can remove it.
+
+**Rooms.** `scopeHash` is opaque to the panel, so no room or name is given out before pairing ends. The Hub works it out from the operator's choice when it answers step 4 and again at the commit, and refuses if they differ. The panel first learns its rooms from the snapshot.
+
+**Checks on input.** Base64url must be canonical and exactly the right length: 32 bytes for nonces, proofs and hashes, 64 for signatures, 91 for the public key, which must be a valid P-256 point. Pins must be canonical `sha256/` base64 of 32 bytes. Anything else is refused before any cryptography. MACs are compared in constant time.
 
 **Encoding.** `T = SHA-256` of, in order: `dinodia-panel-pairing-v1`, `pairingId`, `hubId`, `installationId`, `homeId`, `identityGeneration`, panel public key, current pin, current pin generation, next pin or empty, next generation or empty, `panelNonce`, `hubNonce`, `scopeHash`. Every part, here and below, is a 4-byte big-endian length then its bytes. Text and pins are UTF-8, numbers are decimal text, keys, nonces, `T` and hashes are raw. `scopeHash` is SHA-256 over the parts panel name then chosen area IDs, sorted by bytes; it ties the operator's choice to the pairing. Nonces are 32 random bytes. Keys are ECDSA P-256 as SPKI DER; signatures are SHA-256, 64-byte `r|s`. Binary fields are base64url without padding. Pins keep the Hub's own form, `sha256/<base64>` of the certificate's SPKI.
 
@@ -126,5 +138,9 @@ The panel signs the parts `dinodia-panel-session-v1`, `hubId`, `installationId`,
 
 ## Must be tested before a real home
 
-Hub: CloudURL, loopback and forged-header requests; wrong, expired, reused, cancelled and parallel pairing; two panels racing for one QR; altered transcript, key, pin, scope and proof; repeated confirm before and after a removal; operator signed out mid-pairing; replayed challenge; session expiry on an open socket; remove against sign-in, against a snapshot and against a waiting command; crash either side of the removal write; restored old records; normal and exceptional transfer, and deregistration; automatic then manual heating with an old command; a private device in a chosen room.
-Panel: two Hubs, one of them false; wrong `hubProof` or `done`; conflicting pin generation; cold start without a clock; missed certificate change; `PANEL_REMOVED` from an unpinned Hub; rooms removed while a sheet is open; saved plan from another Home; lost command answer.
+Hub: CloudURL, loopback and forged-header requests; wrong, expired, replaced, reused, cancelled and parallel pairing; QR of one panel with the key of another; rooms changed mid-pairing; no secret in logs; altered transcript, key, pin, scope and proof; repeated confirm before and after a removal; operator signed out mid-pairing; replayed challenge; session expiry on an open socket; remove against sign-in, against a snapshot and against a waiting command; crash either side of the removal write; restored old records; normal and exceptional transfer, and deregistration; automatic then manual heating with an old command; a private device in a chosen room.
+Panel: two Hubs, one of them false; wrong `hubProof` or `done`; redirect or plain HTTP; no snapshot on the pairing connection; conflicting pin generation; cold start without a clock; missed certificate change; `PANEL_REMOVED` from an unpinned Hub; rooms removed while a sheet is open; saved plan from another Home; lost command answer.
+
+## Open before a real home
+
+How the operator's browser trusts the Hub on the local network. The Hub's LAN certificate is its own, which phones warn about, and people open Hub OS through CloudURL today, where Cloudflare carries the traffic. Step 2 uses a local test certificate. The product needs one of: a local page browsers trust, or an explicit decision to accept the CloudURL page for this one request, as for Matter codes now.

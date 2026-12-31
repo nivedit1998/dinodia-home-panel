@@ -1,5 +1,5 @@
 // Checks contract/examples, and that altered copies are refused. Usage: node contract/check.cjs "../Hub OS/Dev"
-const { join, resolve } = require('node:path'), { readFileSync } = require('node:fs'), assert = require('node:assert');
+const { join, resolve } = require('node:path'), { readFileSync } = require('node:fs'), assert = require('node:assert'), { generateKeyPairSync } = require('node:crypto');
 const V = require(resolve(process.argv[2], 'src/contracts/dinodiaV1.js')), P = require('./schema.cjs');
 const read = (n) => JSON.parse(readFileSync(join(__dirname, 'examples', n + '.json'), 'utf8'));
 let refused = 0;
@@ -55,26 +55,36 @@ refuse('another Home', floorplan, plan, (p) => { p.homeId = 'home:other'; });
 
 /* pairing, both directions */
 const pair = read('pairing');
-const agrees = (v) => { const { request: q, answer: a, confirm: c, confirmed: d, seenPin, qr, chosen } = v, key = P.secret(qr.replace(/^DINODIA-PANEL:1:/, ''));
-  if (!key || !P.pairingAnswer(a) || a.pins.current.pin !== seenPin || a.scopeHash !== P.scopeHash(chosen).toString('base64url')) return false;
-  const t = P.transcript(q, a);
-  return a.hubProof === P.hubProof(key, t) && c.panelProof === P.panelProof(key, t) && P.signed(q.panelPublicKey, t, c.signature) && d.done === P.done(key, t, d.panelId, d.viewRevision); };
+// panel side: what it must be sure of before it answers, and before it saves anything
+const panelTrusts = (v) => { const q = P.qr(v.qr), a = v.answer; return !!q && P.pairingAnswer(a) && a.pins.current.pin === v.seenPin && P.sameMac(a.hubProof, P.hubProof(q.secret, P.transcript(v.request, a))); };
+const panelSaves = (v) => { const q = P.qr(v.qr), d = v.confirmed; return panelTrusts(v) && P.confirmed(d) && P.sameMac(d.done, P.done(q.secret, P.transcript(v.request, v.answer), d.panelId, d.viewRevision)); };
+// Hub side: the key is the scanned one, and the rooms are still the operator's choice
+const hubOpens = (v) => { const q = P.qr(v.qr); return !!q && P.pairingRequest(v.request) && P.fingerprint(v.request.panelPublicKey) === q.fingerprint; };
+const hubCommits = (v) => { const q = P.qr(v.qr), t = P.transcript(v.request, v.answer); return hubOpens(v) && P.confirm(v.confirm) && v.answer.scopeHash === P.scopeHash(v.chosen).toString('base64url')
+  && P.sameMac(v.confirm.panelProof, P.panelProof(q.secret, t)) && P.signed(v.request.panelPublicKey, t, v.confirm.signature); };
+const agrees = (v) => hubOpens(v) && panelTrusts(v) && hubCommits(v) && panelSaves(v);
 assert(agrees(pair));
 const flip = (s) => (s[0] === 'A' ? 'B' : 'A') + s.slice(1), other = (p) => 'sha256/' + flip(p.slice(7));
-refuse('another secret', agrees, pair, (v) => { v.qr = 'DINODIA-PANEL:1:' + 'A'.repeat(25) + '0'; });
+refuse('another secret', panelTrusts, pair, (v) => { v.qr = v.qr.replace(/1:.{26}/, '1:' + 'A'.repeat(25) + '0'); });
+const otherKey = generateKeyPairSync('ec', { namedCurve: 'P-256' }).publicKey.export({ type: 'spki', format: 'der' });
+refuse('QR of one panel, key of another', hubOpens, pair, (v) => { v.request.panelPublicKey = otherKey.toString('base64url'); });
+refuse('key that is not a point', hubOpens, pair, (v) => { v.request.panelPublicKey = Buffer.concat([otherKey.subarray(0, 27), Buffer.alloc(64, 1)]).toString('base64url'); v.qr = v.qr.slice(0, -43) + P.fingerprint(v.request.panelPublicKey); });
+refuse('short nonce', hubOpens, pair, (v) => { v.request.panelNonce = v.request.panelNonce.slice(0, 20); });
+refuse('padded text', hubOpens, pair, (v) => { v.request.panelNonce += '='; });
+refuse('secret sent by the panel', hubOpens, pair, (v) => { v.request.secret = v.qr; });
 refuse('damaged secret', agrees, pair, (v) => { v.qr = v.qr.slice(0, -1); });
-refuse('false Hub', agrees, pair, (v) => { v.answer.hubProof = flip(v.answer.hubProof); });
+refuse('false Hub', panelTrusts, pair, (v) => { v.answer.hubProof = flip(v.answer.hubProof); });
 refuse('Hub proof sent back as the panel\'s', agrees, pair, (v) => { v.confirm.panelProof = v.answer.hubProof; });
-refuse('rooms other than the operator chose', agrees, pair, (v) => { v.chosen.areaIds.push('area:private'); });
-refuse('certificate is not the one stated', agrees, pair, (v) => { v.seenPin = other(v.seenPin); });
-refuse('someone in between with their own certificate', agrees, pair, (v) => { v.seenPin = v.answer.pins.current.pin = other(v.seenPin); });
+refuse('rooms other than the operator chose', hubCommits, pair, (v) => { v.chosen.areaIds.push('area:private'); });
+refuse('certificate is not the one stated', panelTrusts, pair, (v) => { v.seenPin = other(v.seenPin); });
+refuse('someone in between with their own certificate', panelTrusts, pair, (v) => { v.seenPin = v.answer.pins.current.pin = other(v.seenPin); });
 refuse('someone else\'s next certificate', agrees, pair, (v) => { v.answer.pins.next.pin = other(v.answer.pins.next.pin); });
 for (const k of ['hubId', 'installationId', 'homeId']) refuse(`other ${k}`, agrees, pair, (v) => { v.answer.binding[k] += 'x'; });
 refuse('older Hub identity', agrees, pair, (v) => { v.answer.binding.identityGeneration++; });
-refuse('false approval', agrees, pair, (v) => { v.confirmed.done = flip(v.confirmed.done); });
+refuse('false approval', panelSaves, pair, (v) => { v.confirmed.done = flip(v.confirmed.done); });
 refuse('panel proof sent back as the Hub\'s', agrees, pair, (v) => { v.confirmed.done = v.confirm.panelProof; });
 refuse('other panel ID', agrees, pair, (v) => { v.confirmed.panelId = 'panel:other'; });
-refuse('no proof of the key', agrees, pair, (v) => { v.confirm.signature = flip(v.confirm.signature); });
+refuse('no proof of the key', hubCommits, pair, (v) => { v.confirm.signature = flip(v.confirm.signature); });
 refuse('replayed on another attempt', agrees, pair, (v) => { v.answer.hubNonce = flip(v.answer.hubNonce); });
 
 /* sign-in */
