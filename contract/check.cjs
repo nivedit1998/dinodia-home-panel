@@ -1,33 +1,84 @@
-// Checks contract/examples with the Hub's own validators. Usage: node contract/check.cjs "../Hub OS/Dev"
-const { join, resolve } = require('node:path'), { readFileSync } = require('node:fs'), assert = require('node:assert'), { createHash } = require('node:crypto');
-const V = require(resolve(process.argv[2], 'src/contracts/dinodiaV1.js'));
+// Checks contract/examples, and that altered copies are refused. Usage: node contract/check.cjs "../Hub OS/Dev"
+const { join, resolve } = require('node:path'), { readFileSync } = require('node:fs'), assert = require('node:assert');
+const V = require(resolve(process.argv[2], 'src/contracts/dinodiaV1.js')), P = require('./schema.cjs');
 const read = (n) => JSON.parse(readFileSync(join(__dirname, 'examples', n + '.json'), 'utf8'));
-const snap = read('snapshot'), { panel, areas, devices, states } = snap.data, home = snap.homeId, ids = areas.map((a) => a.id);
-const plain = ({ name, ...d }) => { assert(name); return d; };      // `name` is the panel's one addition
-const device = (id) => plain(devices.find((d) => d.id === id)), control = (d, id) => d.controls.find((c) => c.controlId === id);
-const state = ({ stateEvidenceVersion, lastReported, evidence, ...s }) => {
-  const d = device(s.deviceId);
-  assert(stateEvidenceVersion === 2 && lastReported && evidence && V.validateControlState(s, d, control(d, s.controlId)), `${s.deviceId} ${s.controlId}`);
-};
-for (const n of ['snapshot', 'snapshot-no-rooms', 'event-state', 'event-catalog', 'event-command-applied', 'event-command-denied']) assert(V.validateEnvelope(read(n), home), n);
-areas.forEach((a) => assert(V.validateArea(a, home), a.id));
-devices.forEach((d) => {
-  assert(V.validateDevice(plain(d), { homeId: home, areaIds: ids }) && d.managementClass === 'property_device', d.id);
-  d.controls.forEach((c) => {
-    if (['security_lock', 'lock_state'].includes(c.semanticRole)) assert(!c.writable);
-    if (c.unsupportedReason) assert(!c.writable);
-  });
+let refused = 0;
+const refuse = (what, check, value, change) => { const v = structuredClone(value); change(v); assert(!check(v), `must refuse: ${what}`); refused++; };
+
+/* what the panel may see */
+const snap = read('snapshot'), home = snap.homeId, member = 'membership:check';
+const find = (s, d, c) => { const dev = s.data.devices.find((x) => x.id === d); return [dev, dev?.controls.find((x) => x.controlId === c)]; };
+const state = (s, x) => { const { stateEvidenceVersion, lastReported, evidence, ...v1 } = x; const [d, c] = find(s, x.deviceId, x.controlId); return !!c && P.stateExtras(x) && V.validateControlState(v1, d, c); };
+const snapshot = (s) => V.validateEnvelope(s, home) && P.snapshotData(s.data) && s.data.areas.every((a) => V.validateArea(a, home))
+  && s.data.devices.every((d) => d.managementClass === 'property_device' && V.validateDevice(d, { homeId: home, areaIds: s.data.areas.map((a) => a.id) }) && d.controls.every(P.control))
+  && s.data.states.every((x) => state(s, x));
+assert(snapshot(snap)); assert(snapshot(read('snapshot-no-rooms')));
+const at = (s, id) => s.data.devices.find((d) => d.id === id);
+refuse('tenant device', snapshot, snap, (s) => { Object.assign(s.data.devices[0], { managementClass: 'tenant_device', ownerMembershipId: 'membership:someone' }); });
+refuse('device outside the chosen rooms', snapshot, snap, (s) => { s.data.devices[0].areaIds = ['area:private']; });
+refuse('reading of a device not shown', snapshot, snap, (s) => { s.data.states[0].deviceId = 'device:private'; });
+refuse('name of a device not shown', snapshot, snap, (s) => { s.data.panel.deviceNames['device:private'] = 'Secret'; });
+refuse('device without a name', snapshot, snap, (s) => { delete s.data.panel.deviceNames[s.data.devices[0].id]; });
+refuse('extra field in a shared device', snapshot, snap, (s) => { s.data.devices[0].name = 'x'; });
+refuse('extra panel field', snapshot, snap, (s) => { s.data.panel.rooms = 3; });
+refuse('lock that can be operated', snapshot, snap, (s) => { Object.assign(at(s, 'device:bed4-lock').controls[0], { writable: true, interactionKind: 'toggle', unsupportedReason: null }); });
+refuse('automatic boiler left operable', snapshot, snap, (s) => { at(s, 'device:kitchen-k2').controls.find((c) => c.unsupportedReason).writable = true; });
+refuse('automatic boiler still a dial', snapshot, snap, (s) => { at(s, 'device:kitchen-k2').controls.find((c) => c.unsupportedReason).interactionKind = 'thermostat'; });
+
+/* events: this panel's own stream, no gaps */
+const events = ['event-command-applied', 'event-state', 'event-command-denied', 'event-catalog'].map(read);
+events.forEach((e, i) => {
+  assert(V.validateEnvelope(e, home) && e.streamId === snap.streamId && e.sequence === snap.sequence + i + 1, `event ${i}`);
+  assert(e.data.changed ? P.changed(e.data) : e.data.commandId ? P.result(e.data) : state(snap, e.data), `event data ${i}`);
 });
-states.forEach(state); state(read('event-state').data);
-const { panelId, ...sent } = read('command'), d = device(sent.deviceId), member = 'membership:check';
-assert(panelId === panel.panelId && V.validateCommand({ ...sent, homeMembershipId: member }, d, control(d, sent.controlId), member), 'command');
-const boiler = device('device:kitchen-k2');
-assert(!V.validateCommand({ ...sent, homeMembershipId: member, deviceId: boiler.id }, boiler, control(boiler, 'control:target'), member), 'automatic boiler must refuse');
-read('floorplan').floors.forEach((f) => f.areas.forEach((a) => assert(ids.includes(a.areaId) && a.x + a.width <= 48 && a.y + a.height <= 64)));
-const start = read('pairing-start'), reveal = read('pairing-reveal'), raw = (s) => Buffer.from(s, 'base64url');
-assert.equal(createHash('sha256').update(raw(reveal.request.panelNonce)).digest('base64url'), start.request.commitment);
-const parts = [Buffer.from('dinodia-panel-pairing-v1'), Buffer.from(start.response.pairingId), raw(start.request.panelPublicKey), raw(reveal.test.hubSpkiPin), raw(reveal.request.panelNonce), raw(start.response.hubNonce)];
-const h = createHash('sha256');
-parts.forEach((p) => { const n = Buffer.alloc(4); n.writeUInt32BE(p.length); h.update(n).update(p); });
-assert.equal(String(h.digest().readBigUInt64BE() % 1000000n).padStart(6, '0'), reveal.test.digits);
-console.log('contract examples accepted by the Hub validators');
+
+/* commands */
+const sent = read('command');
+const command = (c) => { if (!P.command(c) || c.panelId !== snap.data.panel.panelId || c.viewRevision !== snap.data.panel.viewRevision) return false;
+  const { panelId, viewRevision, ...rest } = c, [d, k] = find(snap, c.deviceId, c.controlId); return !!k && V.validateCommand({ ...rest, homeMembershipId: member }, d, k, member); };
+assert(command(sent)); ['command-accepted', 'command-uncertain'].forEach((n) => assert(P.result(read(n)), n));
+refuse('older view, as after automatic then manual', command, sent, (c) => { c.viewRevision--; });
+refuse('another panel', command, sent, (c) => { c.panelId = 'panel:other'; });
+refuse('automatic boiler', command, sent, (c) => { c.deviceId = 'device:kitchen-k2'; });
+refuse('lock', command, sent, (c) => { Object.assign(c, { deviceId: 'device:bed4-lock', controlId: 'control:lock', value: false }); });
+refuse('private device', command, sent, (c) => { c.deviceId = 'device:private'; });
+refuse('over the limit', command, sent, (c) => { c.value = 99; });
+refuse('posing as a member', command, sent, (c) => { c.homeMembershipId = member; });
+
+/* floor plan */
+const plan = read('floorplan'), floorplan = (p) => p.homeId === home && p.panelId === sent.panelId && p.viewRevision === snap.data.panel.viewRevision && P.floorplan(p, snap.data.areas.map((a) => a.id));
+assert(floorplan(plan));
+refuse('room not chosen', floorplan, plan, (p) => { p.floors[0].areas[0].areaId = 'area:private'; });
+refuse('floor with no chosen room', floorplan, plan, (p) => { p.floors.push({ level: 1, areas: [] }); });
+refuse('plan for older rooms', floorplan, plan, (p) => { p.viewRevision--; });
+refuse('another Home', floorplan, plan, (p) => { p.homeId = 'home:other'; });
+
+/* pairing, both directions */
+const pair = read('pairing');
+const agrees = (v) => { const { request: q, answer: a, confirm: c, confirmed: d, seenPin, code } = v;
+  if (!P.pairingAnswer(a) || a.pins.current.pin !== seenPin) return false;
+  const t = P.transcript(q, a), key = P.pairingKey(code, q, a);
+  return c.panelProof === P.panelProof(key, t) && P.signed(q.panelPublicKey, t, c.signature) && d.hubProof === P.hubProof(key, t, d.panelId, d.viewRevision); };
+assert(agrees(pair));
+const flip = (s) => (s[0] === 'A' ? 'B' : 'A') + s.slice(1), other = (p) => 'sha256/' + flip(p.slice(7));
+refuse('wrong code', agrees, pair, (v) => { v.code = flip(v.code); });
+refuse('certificate is not the one stated', agrees, pair, (v) => { v.seenPin = other(v.seenPin); });
+refuse('someone in between with their own certificate', agrees, pair, (v) => { v.seenPin = v.answer.pins.current.pin = other(v.seenPin); });
+refuse('someone else\'s next certificate', agrees, pair, (v) => { v.answer.pins.next.pin = other(v.answer.pins.next.pin); });
+for (const k of ['hubId', 'installationId', 'homeId']) refuse(`other ${k}`, agrees, pair, (v) => { v.answer.binding[k] += 'x'; });
+refuse('older Hub identity', agrees, pair, (v) => { v.answer.binding.identityGeneration++; });
+refuse('false approval', agrees, pair, (v) => { v.confirmed.hubProof = flip(v.confirmed.hubProof); });
+refuse('panel proof sent back as the Hub\'s', agrees, pair, (v) => { v.confirmed.hubProof = v.confirm.panelProof; });
+refuse('other panel ID', agrees, pair, (v) => { v.confirmed.panelId = 'panel:other'; });
+refuse('no proof of the key', agrees, pair, (v) => { v.confirm.signature = flip(v.confirm.signature); });
+refuse('replayed on another attempt', agrees, pair, (v) => { v.answer.hubNonce = flip(v.answer.hubNonce); });
+
+/* sign-in */
+const session = read('session');
+const signsIn = (v) => P.sessionAnswer(v.answer) && P.signed(pair.request.panelPublicKey, P.sessionMessage(v.binding, v.request.panelId, v.challenge), v.request.signature);
+assert(signsIn(session));
+refuse('signature for another challenge', signsIn, session, (v) => { v.challenge.nonce = flip(v.challenge.nonce); });
+refuse('signature for another panel', signsIn, session, (v) => { v.request.panelId = 'panel:other'; });
+refuse('signature for another Home', signsIn, session, (v) => { v.binding.homeId = 'home:other'; });
+refuse('next certificate older than current', signsIn, session, (v) => { v.answer.pins.next.generation = v.answer.pins.current.generation; });
+console.log(`contract examples accepted; ${refused} altered messages refused`);

@@ -1,7 +1,7 @@
 {
  "schemaVersion": "dinodia.v1",
  "homeId": "home:example",
- "streamId": "stream:example",
+ "streamId": "stream:panel-example-1",
  "sequence": 100,
  "generatedAt": "2026-12-25T09:41:00.000Z",
  "revision": 0,
@@ -10,7 +10,14 @@
   "panel": {
    "panelId": "panel:example",
    "name": "Hall panel",
-   "policyRevision": 3
+   "viewRevision": 3,
+   "deviceNames": {
+    "device:hall-h1": "Hall light",
+    "device:kitchen-radiator": "Radiator",
+    "device:kitchen-k2": "Boiler",
+    "device:bed4-lock": "Front door",
+    "device:future": "New kind of device"
+   }
   },
   "areas": [
    {
@@ -125,8 +132,7 @@
       }
      }
     ],
-    "descriptorRevision": 1,
-    "name": "Hall light"
+    "descriptorRevision": 1
    },
    {
     "id": "device:kitchen-radiator",
@@ -231,8 +237,7 @@
       }
      }
     ],
-    "descriptorRevision": 1,
-    "name": "Radiator"
+    "descriptorRevision": 1
    },
    {
     "id": "device:kitchen-k2",
@@ -255,14 +260,14 @@
       "group": null,
       "sortOrder": 0,
       "valueType": "number",
-      "interactionKind": "thermostat",
+      "interactionKind": "read_only",
       "semanticRole": "target_temperature",
       "readable": true,
       "writable": false,
-      "automatable": true,
+      "automatable": false,
       "observable": true,
-      "idempotency": "set_value",
-      "confirmationPolicy": "matching_observation",
+      "idempotency": "none",
+      "confirmationPolicy": "none",
       "riskLevel": "normal",
       "stepUpPolicy": "none",
       "expectedReportingIntervalSeconds": 120,
@@ -303,8 +308,7 @@
       }
      }
     ],
-    "descriptorRevision": 1,
-    "name": "Boiler"
+    "descriptorRevision": 1
    },
    {
     "id": "device:bed4-lock",
@@ -327,14 +331,14 @@
       "group": null,
       "sortOrder": 0,
       "valueType": "boolean",
-      "interactionKind": "toggle",
+      "interactionKind": "read_only",
       "semanticRole": "security_lock",
       "readable": true,
       "writable": false,
       "automatable": false,
       "observable": true,
-      "idempotency": "set_value",
-      "confirmationPolicy": "matching_observation",
+      "idempotency": "none",
+      "confirmationPolicy": "none",
       "riskLevel": "sensitive",
       "stepUpPolicy": "required",
       "expectedReportingIntervalSeconds": 120,
@@ -343,8 +347,7 @@
       "unsupportedReason": "panel_view_only"
      }
     ],
-    "descriptorRevision": 1,
-    "name": "Front door"
+    "descriptorRevision": 1
    },
    {
     "id": "device:future",
@@ -405,8 +408,7 @@
       "catalogRevision": 1
      }
     ],
-    "descriptorRevision": 1,
-    "name": "New kind of device"
+    "descriptorRevision": 1
    }
   ],
   "states": [

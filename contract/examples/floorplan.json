@@ -1,6 +1,8 @@
 {
  "schemaVersion": "dinodia.v1",
  "homeId": "home:example",
+ "panelId": "panel:example",
+ "viewRevision": 3,
  "revision": 7,
  "floors": [
   {

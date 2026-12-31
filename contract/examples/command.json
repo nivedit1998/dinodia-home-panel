@@ -2,6 +2,7 @@
  "commandId": "0b0e6a52-0000-4000-8000-000000000001",
  "homeId": "home:example",
  "panelId": "panel:example",
+ "viewRevision": 3,
  "deviceId": "device:kitchen-radiator",
  "controlId": "control:target",
  "descriptorRevision": 1,

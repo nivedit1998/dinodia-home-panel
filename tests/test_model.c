@@ -193,7 +193,7 @@ int main(int argc, char **argv) {
     assert(store_event(&c, example("event-command-applied")) && store_event(&c, example("event-state")) && !c.needs_snapshot);
     assert(c.device[1].control[ROLE_TARGET].value == 21.5);
     store_event(&c, example("event-catalog")); assert(c.needs_snapshot);
-    char *odd = example("snapshot"), *at = strstr(strstr(odd, "device:future"), "\"boolean\"");
+    char *odd = example("snapshot"), *at = strstr(strstr(odd, "\"id\": \"device:future\""), "\"boolean\"");
     memcpy(at, "\"vectors\"", 9);
     c = (store_t){0};
     assert(store_snapshot(&c, odd) && !c.device[4].control[ROLE_POWER].present && c.device[4].control[ROLE_NAMED].present);

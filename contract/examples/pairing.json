@@ -1,0 +1,39 @@
+{
+ "note": "Made up: the code, pins and nonces belong to nothing, and the private key was thrown away.",
+ "code": "7KQ2-M9XD-4HTB",
+ "seenPin": "sha256/yH4ma21bGnJTpcKlh/ESHxrKFdGtuqrpDP0kiMF/zmg=",
+ "request": {
+  "panelPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqmlhLUH1LUkYarHY91jPHwtEOKJ3lhB29y5Zt2oFLEQyDp1hd0IXa5y3a5kVyuzLJU1k2km48VhbV498K6sdsg",
+  "panelNonce": "5bnraVj02bVsBUJFvQxmHxP6LEYBOAXQx3GuD_I4NDA"
+ },
+ "answer": {
+  "pairingId": "pairing:example",
+  "hubNonce": "9M-28tNmIBW0Rf7eG4umRTVsoQCvcwLm83oddp0F_24",
+  "expiresAt": "2026-12-25T09:46:00.000Z",
+  "binding": {
+   "hubId": "din-home-example",
+   "installationId": "installation:example",
+   "homeId": "home:example",
+   "identityGeneration": 1
+  },
+  "pins": {
+   "current": {
+    "pin": "sha256/yH4ma21bGnJTpcKlh/ESHxrKFdGtuqrpDP0kiMF/zmg=",
+    "generation": 1
+   },
+   "next": {
+    "pin": "sha256/YAMchk4tfXdO1LwzHmYdv+KV5VD3tFJpeX9UDApPYMk=",
+    "generation": 2
+   }
+  }
+ },
+ "confirm": {
+  "panelProof": "NncPNHOinx1V9A1neo1JlUzahe-stqXWK2H38YTcX8E",
+  "signature": "sZwyz-sAhjPmNS1NZdFwapbXKZFIxAdfxnJNQ05yIJTJSAUqGWyyb44cDfnJDUHNdEiAOzXcsjUoa7s1_-qYnQ"
+ },
+ "confirmed": {
+  "panelId": "panel:example",
+  "viewRevision": 3,
+  "hubProof": "w6e7iFkQ7no6hO9Z7bkv-YQ3or4M5TXOT2NzEPyrD_M"
+ }
+}

@@ -1,13 +1,33 @@
 {
+ "binding": {
+  "hubId": "din-home-example",
+  "installationId": "installation:example",
+  "homeId": "home:example",
+  "identityGeneration": 1
+ },
+ "challenge": {
+  "challengeId": "challenge:example",
+  "nonce": "BOURUOBJabKxAN-2qeWSVpN0UVzViveCFZcVcnOU87g",
+  "expiresAt": "2026-12-25T09:42:00.000Z"
+ },
  "request": {
   "panelId": "panel:example",
   "challengeId": "challenge:example",
-  "signature": "EXAMPLE"
+  "signature": "HQNFoDrSIDw4I8rHo5iq8ZeM0QVR1fjPFxsaYtcfvLAx9JR5K5GNcaALfxsS4BzUtMEC03bjtR-xOZ6jH3dSSg"
  },
- "response": {
+ "answer": {
   "session": "EXAMPLE",
   "expiresAt": "2026-12-25T09:51:00.000Z",
-  "policyRevision": 3,
-  "nextSpkiPin": null
+  "viewRevision": 3,
+  "pins": {
+   "current": {
+    "pin": "sha256/yH4ma21bGnJTpcKlh/ESHxrKFdGtuqrpDP0kiMF/zmg=",
+    "generation": 1
+   },
+   "next": {
+    "pin": "sha256/YAMchk4tfXdO1LwzHmYdv+KV5VD3tFJpeX9UDApPYMk=",
+    "generation": 2
+   }
+  }
  }
 }

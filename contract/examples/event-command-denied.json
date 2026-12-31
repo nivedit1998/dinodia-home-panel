@@ -1,8 +1,8 @@
 {
  "schemaVersion": "dinodia.v1",
  "homeId": "home:example",
- "streamId": "stream:example",
- "sequence": 105,
+ "streamId": "stream:panel-example-1",
+ "sequence": 103,
  "generatedAt": "2026-12-25T09:41:00.000Z",
  "revision": 0,
  "data": {
@@ -11,6 +11,6 @@
   "status": "denied",
   "acceptedAt": null,
   "completedAt": null,
-  "errorCode": "AUTHORITY_CHANGED_BEFORE_DISPATCH"
+  "errorCode": "VIEW_CHANGED"
  }
 }
