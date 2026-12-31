@@ -13,7 +13,7 @@
  "request": {
   "panelId": "panel:example",
   "challengeId": "challenge:example",
-  "signature": "HQNFoDrSIDw4I8rHo5iq8ZeM0QVR1fjPFxsaYtcfvLAx9JR5K5GNcaALfxsS4BzUtMEC03bjtR-xOZ6jH3dSSg"
+  "signature": "qBchApNi5cUdPVDcR1BAakUZh-rl0u-qsddb3bc_Eu0zFDrTZklhpzKKwq9UhRJO8chbnTXOUg2rSb9gsToHXQ"
  },
  "answer": {
   "session": "EXAMPLE",

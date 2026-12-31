@@ -1,14 +1,21 @@
 {
- "note": "Made up: the code, pins and nonces belong to nothing, and the private key was thrown away.",
- "code": "7KQ2-M9XD-4HTB",
+ "note": "Made up: the secret, pins and nonces belong to nothing, and the private key was thrown away.",
+ "qr": "DINODIA-PANEL:1:0825BZZ717ZBE7PT1NN6NG9254",
+ "chosen": {
+  "name": "Hall panel",
+  "areaIds": [
+   "area:hall",
+   "area:kitchen"
+  ]
+ },
  "seenPin": "sha256/yH4ma21bGnJTpcKlh/ESHxrKFdGtuqrpDP0kiMF/zmg=",
  "request": {
-  "panelPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqmlhLUH1LUkYarHY91jPHwtEOKJ3lhB29y5Zt2oFLEQyDp1hd0IXa5y3a5kVyuzLJU1k2km48VhbV498K6sdsg",
-  "panelNonce": "5bnraVj02bVsBUJFvQxmHxP6LEYBOAXQx3GuD_I4NDA"
+  "panelPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaPZQf1AJQ7FZ4kLgHiNusc5Dp5EGK0c_u701mTtP414HTVMIRhQicbSHUqm491AUJRZ2op6dxMYg1Ty5h_dSXw",
+  "panelNonce": "R0q1ixFX2JWf-AJp2O4cJqMrjbufBEnoTAnZ0xX5XN4"
  },
  "answer": {
   "pairingId": "pairing:example",
-  "hubNonce": "9M-28tNmIBW0Rf7eG4umRTVsoQCvcwLm83oddp0F_24",
+  "hubNonce": "xPawfyUBmv2-P0K1q_L5fEJXoTPC3sOaAr_ES_tpz0Q",
   "expiresAt": "2026-12-25T09:46:00.000Z",
   "binding": {
    "hubId": "din-home-example",
@@ -25,15 +32,17 @@
     "pin": "sha256/YAMchk4tfXdO1LwzHmYdv+KV5VD3tFJpeX9UDApPYMk=",
     "generation": 2
    }
-  }
+  },
+  "scopeHash": "VwodYpofxWxIy981Vu9f9drEZgvnFMV3qxEwcSk6Rfk",
+  "hubProof": "hTiYzfyhxRp163TxRAIjlFObNuwMTEJpU2Z2dx6F-6M"
  },
  "confirm": {
-  "panelProof": "NncPNHOinx1V9A1neo1JlUzahe-stqXWK2H38YTcX8E",
-  "signature": "sZwyz-sAhjPmNS1NZdFwapbXKZFIxAdfxnJNQ05yIJTJSAUqGWyyb44cDfnJDUHNdEiAOzXcsjUoa7s1_-qYnQ"
+  "panelProof": "iGX9QQqhsqoizGpLV7MxsXkKRHbVS1OLddzesvr6WR8",
+  "signature": "fbQVQbouCLlKRYBk4yEhkwE3N1agihuHtPGn3MFDSuoUEKiaoXCB1xnLtZ96ad6gezeMjS_BWO9DuZIv92g8lA"
  },
  "confirmed": {
   "panelId": "panel:example",
   "viewRevision": 3,
-  "hubProof": "w6e7iFkQ7no6hO9Z7bkv-YQ3or4M5TXOT2NzEPyrD_M"
+  "done": "bxcbSK0BgpaSm6n4n_R5HShYH6q3BylZd6Su1snoPsk"
  }
 }
