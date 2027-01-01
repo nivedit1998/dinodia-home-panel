@@ -1,4 +1,7 @@
-/* Mac simulator. --test-hub [PORT] talks to the disposable test Hub on this Mac instead of the pretend one.
+/* Mac simulator. These replace the pretend Hub with a real connection:
+ *   --test-hub [PORT]   the disposable test Hub on this Mac; forgotten on closing unless --saved FILE or --keychain NAME
+ *   --network           Hubs on the home network, remembered in the Mac's Keychain
+ *   --here              like --network, but only Hubs this Mac announces to itself (tests); add --saved or --keychain
  *   panel_sim [--all-types] [--setup] [--offline] [--idle SECONDS]     window; H drops or restores the Hub,
  *                                                        B automatic boiler, N renames a room, W Wi-Fi,
  *                                                        F devices refuse, S devices answer slowly, U update,
@@ -23,10 +26,11 @@
 
 /* the rooms, floor plan, names and devices all come from the test Hub */
 static home_t test_home = { .name = "Test home", .wifi = "Home Wi-Fi", .version = "Simulator", .update = NONE, .link = LINK_JOINING, .plan = PLAN_LOADING };
-static bool live;                               /* a real connection to the test Hub */
+static bool live, on_network;                    /* a real connection; to Hubs found by mDNS */
 static home_t *shown_home;
 void panel_ask(ask_t what) { if (live) link_ask(what); else hub_ask(what); }
 void panel_pairing(pairing_t *out) { if (live) link_pairing(out); else hub_pairing(out); }
+bool panel_has_wifi(void) { return !on_network; }
 static bool arrived(int ms) { return live ? link_poll(shown_home) : hub_tick(ms); }
 
 static uint32_t frame[PANEL_W * PANEL_H];
@@ -206,13 +210,23 @@ static void backlight(int percent) {
 int main(int argc, char **argv) {
     int port = 0;
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--test-hub")) port = i + 1 < argc && atoi(argv[i + 1]) ? atoi(argv[i + 1]) : 8449;
-    live = port > 0;
+    const char *file = NULL, *item = NULL;
+    bool here = false;
+    for (int i = 1; i < argc; i++) {
+        const char *v = i + 1 < argc ? argv[i + 1] : NULL;
+        if (!strcmp(argv[i], "--network")) { on_network = true; item = "Dinodia Home Panel"; }
+        else if (!strcmp(argv[i], "--here")) on_network = here = true;
+        else if (!strcmp(argv[i], "--saved")) file = v;
+        else if (!strcmp(argv[i], "--keychain")) item = v;
+    }
+    port_keep_in(file, item);
+    live = port > 0 || on_network;
     home_t *home = shown_home = live ? &test_home : sample_home();
     const char *sample = SAMPLE_DIR;           /* --all-types adds one of every other device kind */
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--all-types")) sample = SAMPLE_DIR "/all-types";
-    if (live) { home_forget(home); port_hub(port); if (!link_start()) return 1; }
+    if (live) { home_forget(home); if (on_network) port_network(here); else port_hub(port); if (!link_start()) return 1; }
     else if (!hub_start(home, sample)) { fputs("sample data missing or damaged\n", stderr); return 1; }
-    bool setup = live, scripted = false;
+    bool setup = live && !link_paired(), scripted = false;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--script")) scripted = true;
         else if (!strcmp(argv[i], "--setup")) setup = true;

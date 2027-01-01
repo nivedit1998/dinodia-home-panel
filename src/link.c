@@ -13,6 +13,8 @@
 #define PING_MS 10000                   /* and as long again for an answer */
 #define RENEW_MS (9 * 60 * 1000)        /* sign in again before the Hub's 10 minutes are up */
 #define MAX_COMMANDS 8
+#define MAX_HUBS 8
+#define LOOK_MS 15000                   /* look for new Hubs while a code is shown */
 #define MAX_MESSAGES 256
 #define PLAN_AGAIN_MS 30000             /* after a floor plan could not be read */
 #define FORGET_MS (24LL * 3600 * 1000)
@@ -273,9 +275,9 @@ static void outcome(const char *id, const char *status) {
 
 typedef enum { WAIT, PAIRED, FRESH_CODE } outcome_t;
 /* Ask the Hub once. Only a Hub that proves the secret, on a connection whose certificate it names, gets the confirmation. */
-static outcome_t try_hub(attempt_t *a, port_key_t *key, int64_t until) {
+static outcome_t try_hub(port_hub_t *at, attempt_t *a, port_key_t *key, int64_t until) {
     uint8_t seen[32], again[32];
-    port_conn_t *c = port_connect(seen);
+    port_conn_t *c = port_connect(at, seen);
     if (!c) return WAIT;
     char *body = link_request(a), *reply = NULL;
     int status = port_request(c, "POST", ROUTE "/pairing", NULL, body, SMALL, &reply);
@@ -295,22 +297,59 @@ static outcome_t try_hub(attempt_t *a, port_key_t *key, int64_t until) {
         free(reply); reply = NULL;
         port_close(c);
         rest(POLL_MS);
-        c = port_connect(again);
+        c = port_connect(at, again);
         if (c && !port_same(seen, again, 32)) { port_close(c); c = NULL; }
     }
     free(body); free(reply);
     port_close(c);
     return out;
 }
+
+/* What is saved with the key. Every change is written before it is used. */
+#define RECORD 0x44500001u                              /* changes with the layout */
+typedef struct { uint32_t layout; char hub[64]; trust_t trust; } record_t;
+static record_t saved;                                  /* this thread's own copy */
+static port_hub_t hub;                                  /* where it was last found; port 0: look again */
+static bool save(const trust_t *t, const char *name, port_key_t *k) {
+    record_t r;
+    memset(&r, 0, sizeof r);
+    r.layout = RECORD; r.trust = *t;
+    snprintf(r.hub, sizeof r.hub, "%s", name);
+    if (!port_save(&r, sizeof r, k)) return false;
+    saved = r;
+    return true;
+}
+static bool whole(const char *s, size_t n) { return memchr(s, 0, n) && *s; }
+static port_key_t *load(trust_t *t) {
+    record_t r;
+    port_key_t *k = port_load(&r, sizeof r);
+    if (!k) return NULL;
+    const trust_t *o = &r.trust;
+    if (r.layout == RECORD && whole(r.hub, sizeof r.hub) && whole(o->hub_id, ID_SIZE) && whole(o->installation_id, ID_SIZE) && whole(o->home_id, ID_SIZE)
+        && whole(o->panel_id, ID_SIZE) && o->identity_generation > 0 && whole(o->current.pin, 52) && good_pin(o->current.pin) && o->current.generation > 0
+        && (!o->next.pin[0] || (whole(o->next.pin, 52) && good_pin(o->next.pin) && o->next.generation > o->current.generation))) {
+        saved = r; *t = r.trust;
+        return k;
+    }
+    port_key_free(k);
+    return NULL;
+}
+
 static bool pair(trust_t *trust, port_key_t **key) {
     pthread_mutex_lock(&lock);
     shared.pair = false; shared.pairing.count = 0;
     pthread_mutex_unlock(&lock);
     say_pairing(PAIR_FINDING, NULL);
-    uint8_t seen[32];
-    port_conn_t *c = port_connect(seen);                /* is there a Hub at all? nothing is sent */
-    if (!c) { say_pairing(PAIR_NO_HUB, NULL); return false; }
-    port_close(c);
+    port_hub_t at[MAX_HUBS];
+    int hubs = port_find(at, MAX_HUBS);
+    bool any = false;
+    for (int i = 0; i < hubs && !any; i++) {            /* does one answer at all? nothing is sent */
+        uint8_t seen[32];
+        port_conn_t *c = port_connect(&at[i], seen);
+        any = c; port_close(c);
+    }
+    if (!any) { say_pairing(PAIR_NO_HUB, NULL); return false; }
+    int64_t looked = now_ms();
     while (!asked_to_pair()) {
         attempt_t a = {0};
         port_key_t *k = port_key_new(a.public_key);
@@ -323,10 +362,14 @@ static bool pair(trust_t *trust, port_key_t **key) {
         int64_t until = now_ms() + QR_MS;
         outcome_t out = WAIT;
         while (out == WAIT && now_ms() < until && !asked_to_pair()) {
-            out = try_hub(&a, k, until);
-            if (out == WAIT) rest(POLL_MS);
+            int used = 0;
+            for (; used < hubs && !asked_to_pair(); used++) if ((out = try_hub(&at[used], &a, k, until)) != WAIT) break;
+            if (out == PAIRED && !save(&a.trust, at[used].name, k)) out = FRESH_CODE;       /* never use what could not be kept */
+            if (out == PAIRED) { *trust = a.trust; hub = at[used]; }
+            if (out != WAIT) break;
+            rest(POLL_MS);
+            if (now_ms() - looked > LOOK_MS) { hubs = port_find(at, MAX_HUBS); looked = now_ms(); }
         }
-        if (out == PAIRED) *trust = a.trust;
         port_wipe(&a, sizeof a);
         if (out == PAIRED) {
             port_key_free(*key); *key = k;
@@ -344,11 +387,20 @@ static bool pair(trust_t *trust, port_key_t **key) {
 }
 
 /* a new connection, used only if it shows a saved certificate */
-static port_conn_t *pinned(trust_t *t) {
+static port_conn_t *pinned(trust_t *t, port_key_t *key) {
     uint8_t seen[32];
-    port_conn_t *c = port_connect(seen);
-    if (c && !link_seen(t, seen)) { port_close(c); return NULL; }
-    return c;
+    if (!hub.port) {
+        port_hub_t at[MAX_HUBS];
+        int n = port_find(at, MAX_HUBS);
+        for (int i = 0; i < n; i++) if (!strcmp(at[i].name, saved.hub)) hub = at[i];
+        if (!hub.port) return NULL;
+    }
+    trust_t now = *t;
+    port_conn_t *c = port_connect(&hub, seen);
+    if (c && link_seen(&now, seen) && (!memcmp(&now, t, sizeof now) || save(&now, saved.hub, key))) { *t = now; return c; }
+    port_close(c);
+    hub.port = 0;                                       /* it may have a new address */
+    return NULL;
 }
 typedef enum { SIGNED_IN, NOT_NOW, REMOVED_HERE } sign_t;
 static sign_t sign_in(port_conn_t *c, trust_t *t, port_key_t *key, char session[44]) {
@@ -371,7 +423,9 @@ static sign_t sign_in(port_conn_t *c, trust_t *t, port_key_t *key, char session[
         const char *given = text(r, "session"), *code = text(get(r, "error"), "code");
         if (status == 200 && from_b64(given, raw, 32)) {
             strcpy(session, given);
-            if (!link_new_pins(t, reply)) fputs("The Hub's certificate details conflict with the saved ones. Keeping the saved ones.\n", stderr);
+            trust_t now = *t;
+            if (link_new_pins(&now, reply)) { if (!memcmp(&now, t, sizeof now) || save(&now, saved.hub, key)) *t = now; }
+            else fputs("The Hub's certificate details conflict with the saved ones. Keeping the saved ones.\n", stderr);
             out = SIGNED_IN;
         } else if (status == 403 && code && !strcmp(code, "PANEL_REMOVED")) out = REMOVED_HERE;
         cJSON_Delete(r);
@@ -408,7 +462,7 @@ static bool send_commands(void) {
         if (!body) break;
         char id[40] = "", *reply = NULL, back[40] = "";
         command_id(body, id);
-        if (!c) c = pinned(&trust);
+        if (!c) c = pinned(&trust, key);
         if (!c) { outcome(id, "failed"); free(body); continue; }          /* nothing was sent */
         int status = port_request(c, "POST", ROUTE "/commands", session, body, SMALL, &reply);
         free(body);
@@ -425,7 +479,7 @@ static void ask_outcomes(void) {
     pthread_mutex_lock(&lock);
     n = shared.questions; memcpy(id, shared.question, sizeof id); shared.questions = 0;
     pthread_mutex_unlock(&lock);
-    port_conn_t *c = n ? pinned(&trust) : NULL;
+    port_conn_t *c = n ? pinned(&trust, key) : NULL;
     for (int i = 0; c && i < n; i++) {
         char path[100], back[40] = "", *reply = NULL;
         snprintf(path, sizeof path, ROUTE "/commands/%s", id[i]);
@@ -456,6 +510,8 @@ static uint32_t rooms_of(const cJSON *snapshot) {
 }
 static void removed_here(void) {
     plan_wanted = true; plan_rooms = 0;
+    if (!port_forget()) fputs("The saved Hub could not be deleted.\n", stderr);
+    port_wipe(&saved, sizeof saved); hub.port = 0;
     port_key_free(key); key = NULL;
     port_wipe(&trust, sizeof trust); port_wipe(session, sizeof session);
     pthread_mutex_lock(&lock);
@@ -467,7 +523,7 @@ static void removed_here(void) {
 typedef enum { OPEN, FAILED, SESSION_OVER, AGAIN } visit_t;
 static visit_t visit(port_conn_t **feed) {
     char *reply = NULL, path[ID_SIZE * 3 + 100];
-    port_conn_t *c = pinned(&trust);
+    port_conn_t *c = pinned(&trust, key);
     if (!c) return FAILED;
     if (!session[0]) {
         sign_t in = sign_in(c, &trust, key, session);
@@ -494,7 +550,7 @@ static visit_t visit(port_conn_t **feed) {
     hand_over(SNAPSHOT, reply);
     if (plan_wanted || replan || rooms != plan_rooms) { plan_rooms = rooms; read_plan(c); }
     port_close(c);
-    c = pinned(&trust);
+    c = pinned(&trust, key);
     if (!c) return FAILED;
     status = events_open(c, path, session);
     if (status == 101) { *feed = c; return OPEN; }
@@ -522,7 +578,7 @@ static visit_t follow(port_conn_t *feed) {
         if (work && !send_commands()) return AGAIN;
         if (ask) ask_outcomes();
         if (plan_wanted && (replan || t - plan_tried > PLAN_AGAIN_MS)) {
-            port_conn_t *c = pinned(&trust);
+            port_conn_t *c = pinned(&trust, key);
             plan_tried = now_ms();
             if (c) read_plan(c); else hand_over(NO_PLAN, strdup(""));
             port_close(c);
@@ -569,8 +625,13 @@ static void *worker(void *unused) {
 /* ---- what the screens call ---- */
 bool link_start(void) {
     pthread_t t;
+    if ((key = load(&trust))) {
+        strcpy(shared.home_id, trust.home_id); strcpy(shared.panel_id, trust.panel_id);
+        good_at = now_ms(); shared.changed = true;
+    }
     return !pthread_create(&t, NULL, worker, NULL) && !pthread_detach(t);
 }
+bool link_paired(void) { return shared.panel_id[0]; }
 static bool queue_command(const char *json) {
     pthread_mutex_lock(&lock);
     bool ok = shared.link == LINK_LIVE && shared.commands < MAX_COMMANDS && (shared.command[shared.commands] = strdup(json));

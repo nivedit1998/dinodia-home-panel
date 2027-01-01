@@ -232,7 +232,7 @@ static void show(step_t step, bool back) {
             w_fade_in(brand_words(view, 284), 600, 900);
             lv_obj_t *n = note("Welcome home", 344);
             lv_obj_t *b = brand_button(view, "Set up", (PANEL_W - 220) / 2, 430, 220, 60);
-            w_tap(b, go, (void *)(intptr_t)WIFI);
+            w_tap(b, go, (void *)(intptr_t)(panel_has_wifi() ? WIFI : FINDING));
             w_fade_in(n, 600, 1300);
             w_fade_in(b, 500, 1600);
             return;
@@ -245,7 +245,7 @@ static void show(step_t step, bool back) {
             panel_ask(ASK_PAIR);
             timer = lv_timer_create(follow, 100, (void *)(intptr_t)FINDING);
             break;
-        case NO_HUB: problem_page("Can't find your Hub", "It must be on the same Wi-Fi", "Try again", FINDING, true); break;
+        case NO_HUB: problem_page("Can't find your Hub", "It must be on the same Wi-Fi", "Try again", FINDING, panel_has_wifi()); break;
         case SCAN: scan_page(); break;
         case ROOMS: {
             lv_obj_t *a = brand_ring(view, 124, 6);

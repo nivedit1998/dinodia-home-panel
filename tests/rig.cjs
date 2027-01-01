@@ -10,24 +10,27 @@ let n = 0;
 const folder = () => { const d = path.join(work, String(++n)); fs.mkdirSync(d); return d; };
 
 async function startHub(port = 0, more = {}) {      // more.wrap: put a stand-in for later steps in front of Codex's Hub
-  const directory = folder(), tls = testCertificate(directory), fixture = makeFixture(), seen = [];
+  const directory = more.directory || folder(), tls = more.tls || testCertificate(directory), fixture = makeFixture(), seen = [];
   const server = createDisposableHub({ directory, ...tls, jobCode: 'job', fixture, ...(more.now && { now: more.now }) });
   server.prependListener('request', (req, res) => { seen.push(req.method + ' ' + req.url); more.request?.(req, res); });
+  server.prependListener('upgrade', (req) => more.request?.(req, null));
   more.wrap?.(server);
   server.listen(port, '127.0.0.1'); await once(server, 'listening');
   const at = server.address().port, origin = `https://127.0.0.1:${at}`; let cookie, csrf;
   const post = (route, body) => new Promise((ok, no) => {
-    const r = https.request(origin + '/installer/' + route, { method: 'POST', ca: tls.cert, agent: false, headers: { 'Content-Type': 'application/json', Origin: origin, Cookie: cookie || '', 'X-Panel-CSRF': csrf || '' } }, (res) => {
+    const r = https.request(origin + '/installer/' + route, { method: 'POST', ca: tls.cert, checkServerIdentity: () => undefined, agent: false, headers: { 'Content-Type': 'application/json', Origin: origin, Cookie: cookie || '', 'X-Panel-CSRF': csrf || '' } }, (res) => {
       let t = ''; res.on('data', (d) => { t += d; }).on('end', () => { cookie = res.headers['set-cookie']?.[0].split(';')[0] || cookie; res.statusCode === 200 ? ok(JSON.parse(t)) : no(new Error(route + ' ' + t)); });
     }); r.on('error', no).end(JSON.stringify(body));
   });
   csrf = (await post('login', { code: 'job' })).csrf;
-  return { port: at, post, seen, tls, stop: () => new Promise((r) => { more.stopping?.(); server.close(r); server.closeAllConnections(); }) };
+  return { port: at, post, seen, tls, directory, stop: () => new Promise((r) => { more.stopping?.(); server.close(r); server.closeAllConnections(); }) };
 }
+const setup = ['--wait', '2300', '--tap', '512,460', '--wait', '2300', '--tap', '500,261'], scan = ['--until', 'scan', '--wait', '1200', '--shot', 'PHOTO'];
 // Welcome, open Wi-Fi network, then wait for the QR and photograph it
-function startPanel(port, ...then) {
+const startPanel = (port, ...then) => runPanel(['--test-hub', String(port)], ...setup, ...scan, ...then);
+function runPanel(how, ...then) {
   const d = folder(), photo = path.join(d, 'qr.bmp'), shot = path.join(d, 'home.bmp'), auto = path.join(d, 'auto.bmp'); let error = '';
-  const p = spawn(panelProgram, ['--test-hub', String(port), '--script', '--wait', '2300', '--tap', '512,460', '--wait', '2300', '--tap', '500,261', '--until', 'scan', '--wait', '1200', '--shot', photo, ...then.map((a) => a === 'SHOT' ? shot : a === 'AUTO' ? auto : a)]);
+  const p = spawn(panelProgram, [...how, '--script', ...then.map((a) => ({ SHOT: shot, AUTO: auto, PHOTO: photo })[a] || a)]);
   const saw = []; let out = '';
   p.stdout.on('data', (t) => { out += t; const l = out.split('\n'); out = l.pop(); saw.push(...l.map((x) => x.replace(/^saw /, ''))); });
   p.stderr.on('data', (t) => { error += t; });
@@ -53,4 +56,4 @@ async function runAll(tests) {                          // separate Hubs and por
   finished = true;
   process.exit(results.length && results.every(Boolean) ? 0 : 1);
 }
-module.exports = { assert, fs, path, https, hubOs, wait, folder, startHub, startPanel, enrol, confirms, runAll, testCertificate, once };
+module.exports = { assert, fs, path, https, hubOs, wait, folder, startHub, startPanel, runPanel, setup, scan, enrol, confirms, runAll, testCertificate, once };

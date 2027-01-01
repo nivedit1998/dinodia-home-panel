@@ -32,7 +32,7 @@ int events_open(port_conn_t *c, const char *path, const char *bearer) {
     port_sha1(text, strlen(text), hash);
     base64(hash, sizeof hash, right);
     int n = snprintf(head, sizeof head, "GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"
-                     "Sec-WebSocket-Key: %s\r\nX-Dinodia-Panel-Contract: 1\r\nAuthorization: Bearer %s\r\n\r\n", path, port_host(), key, bearer);
+                     "Sec-WebSocket-Key: %s\r\nX-Dinodia-Panel-Contract: 1\r\nAuthorization: Bearer %s\r\n\r\n", path, port_host(c), key, bearer);
     bool sent = n > 0 && (size_t)n < sizeof head && port_write(c, head, (size_t)n);
     port_wipe(head, sizeof head);
     if (!sent || !line(c, head, sizeof head) || sscanf(head, "HTTP/1.1 %3d", &status) != 1) return -1;

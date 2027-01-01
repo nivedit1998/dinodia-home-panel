@@ -19,15 +19,24 @@ port_key_t *port_key_new(uint8_t public_key[PUBLIC_KEY]);
 bool port_sign(port_key_t *key, const void *in, size_t n, uint8_t signature[64]);   /* ECDSA over SHA-256, r then s */
 void port_key_free(port_key_t *key);
 
+/* Keeps one record together with the key, replaced in one write. False: nothing was saved and the old one still stands. */
+bool port_save(const void *record, size_t n, port_key_t *key);
+port_key_t *port_load(void *record, size_t n);              /* NULL: nothing usable is saved */
+bool port_forget(void);
+
+/* Hubs announced on the home network. Only a hint about where to ask. Takes a few seconds. */
+typedef struct { char name[64], host[64]; uint32_t ip; uint16_t port; } port_hub_t;      /* host: learnt by port_connect */
+int port_find(port_hub_t *out, int max);
+
 /* One TLS 1.2 or 1.3 connection. `seen` is the SHA-256 of the SPKI the handshake proved. The certificate's
  * name, date and issuer are not judged: the caller must compare `seen` before it sends anything. */
 typedef struct port_conn port_conn_t;
-port_conn_t *port_connect(uint8_t seen[32]);
+port_conn_t *port_connect(port_hub_t *at, uint8_t seen[32]);
 /* HTTP status, or -1 if there was no complete answer of at most `limit` bytes. No redirect is followed. Free *reply. */
 int port_request(port_conn_t *c, const char *method, const char *path, const char *bearer, const char *body, size_t limit, char **reply);
 void port_close(port_conn_t *c);
 /* the same connection, byte by byte, for the live feed */
-const char *port_host(void);                                         /* the Host header */
+const char *port_host(const port_conn_t *c);                         /* the Host header: the Hub's own name from its certificate */
 bool port_ready(port_conn_t *c, int wait_ms);                        /* something to read, or it ended */
 bool port_read(port_conn_t *c, void *out, size_t n);                 /* all n bytes */
 bool port_write(port_conn_t *c, const void *in, size_t n);

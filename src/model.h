@@ -103,6 +103,7 @@ bool home_empty(const home_t *home);                         /* no room chosen f
 /* What the screens ask of the board (or the simulator). */
 typedef enum { ASK_RECONNECT, ASK_FLOOR_PLAN, ASK_SETUP_DONE, ASK_PAIR } ask_t;
 void panel_ask(ask_t what);
+bool panel_has_wifi(void);                              /* false: already on the network, so setup skips that step */
 /* Joining a Hub, after ASK_PAIR. The code is replaced by itself when it runs out; count goes up each time. */
 typedef enum { PAIR_FINDING, PAIR_NO_HUB, PAIR_SCAN, PAIR_DONE } pair_state_t;
 typedef struct { pair_state_t state; int count; char qr[96]; } pairing_t;

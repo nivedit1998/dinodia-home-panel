@@ -2,7 +2,7 @@
 
 A 7-inch wall panel for a Dinodia home. It shows the floor plan; tap a room to control its lights and heating. It talks only to the home's own Dinodia Hub, so it keeps working without internet.
 
-**Status: Mac simulator.** It runs the iOS app's sample home, and can pair with a disposable test Hub on the same Mac. It then updates live and controls that Hub's light, radiator and boilers. It has not been used with a real Hub or run on the board.
+**Status: Mac simulator.** It runs the iOS app's sample home, and can pair with a disposable test Hub on the same Mac. It then updates live and controls that Hub's light, radiator and boilers. It can also find Hubs by mDNS and remember the one it paired with (`--network`, kept in the Mac's Keychain), tested only against Hubs on the same Mac. It has not been used with a real Hub or run on the board.
 
 ![Floor plan](docs/floor-plan.png)
 ![Room controls](docs/room-controls.png)
@@ -48,6 +48,7 @@ Setup (welcome, looking for networks, password, joining, finding the Hub, QR, co
     ctest --test-dir build
     node tests/joint.cjs                # the panel and the test Hub together, over TLS
     node tests/live.cjs                 # live updates and control, against the test Hub
+    node tests/keep.cjs                 # finds its Hub by mDNS, and still knows it after closing (Mac only, nothing leaves it)
     node tests/control.cjs              # the same with a stand-in (tests/standin.cjs), for gaps and a silent Hub
     ./build/panel_sim --script --wait 1000 --tap 200,330 --wait 600 --shot /tmp/room.bmp --stats
 
