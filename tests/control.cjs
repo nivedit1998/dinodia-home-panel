@@ -60,10 +60,10 @@ runAll({
     await end();
     if (keep) fs.copyFileSync(panel.shot, path.join(keep, 'room-gone.bmp'));
   },
-  async 'a tap on Refresh asks the Hub once to look for a newer plan'() {
-    const { hub, panel, end } = await start(...see('Hall light on 35%;'), ...settle, '--wait', '500', '--tap', '986,31', '--wait', '1200', '--tap', '946,381', '--wait', '1500', ...see('live'), '--wait', '300');
+  async 'each tap on Refresh asks the Hub once to look for a newer plan'() {
+    const { hub, panel, end } = await start(...see('Hall light on 35%;'), ...settle, '--wait', '500', '--tap', '986,31', '--wait', '1200', '--tap', '946,381', '--wait', '4500', '--tap', '946,381', '--wait', '1500', ...see('live'), '--wait', '300');
     await panel.see('Hall light on 35%;'); const plans = hub.plans; assert(!hub.refreshes, 'never by itself');
-    await end(); assert.equal(hub.refreshes, 1); assert.equal(hub.plans, plans + 1);
+    await end(); assert.equal(hub.refreshes, 2); assert.equal(hub.plans, plans + 2);
   },
   async 'without a floor plan the rooms still work'() {
     const hub = standIn(); hub.planFails = true;

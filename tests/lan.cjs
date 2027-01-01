@@ -103,12 +103,12 @@ const tests = {
   'the saved floor plan follows an edit by itself, survives a power cut, and Refresh is limited': () => home(async (h) => {
     await h.start();
     assert.equal((await h.tell({ sync: true })).asked, 0, 'no plan is asked for before a panel is paired');
-    const p = await h.pair('--wait', '4500', '--see', '[Ground floor Hallway 312x416]', '--see', '[1st floor Hallway 440x440]', '--wait', '600', '--tap', '986,31', '--wait', '1200', '--tap', '946,381', '--wait', '1500', '--tap', '946,381', '--see', 'lost', '--see', '[1st floor Hallway 440x440]', '--wait', '300');
+    const p = await h.pair('--wait', '4500', '--see', '[Ground floor Hallway 312x416]', '--see', '[1st floor Hallway 440x440]', '--wait', '600', '--tap', '986,31', '--wait', '1200', '--tap', '946,381', '--wait', '4500', '--tap', '946,381', '--see', 'lost', '--see', '[1st floor Hallway 440x440]', '--wait', '300');
     const first = await h.tell({ sync: true }); assert(first.asked >= 1); await p.see('[Ground floor Hallway 312x416]');
     const before = (await h.tell({ sync: true })).reads; assert.equal(before, 1, 'an unchanged plan is fetched once');
     await h.tell({ set: { floors: [{ level: 1, areas: [{ areaId: 'local:hall', x: 0, y: 0, width: 20, height: 20 }, { areaId: 'local:study', x: 20, y: 0, width: 10, height: 10 }] }], planRevision: 2 } });
     await h.tell({ sync: true }); await p.see('[1st floor Hallway 440x440]');
-    await wait(5500); assert.equal((await h.tell({})).reads, 3, 'two taps on Refresh, one fetch');
+    await wait(8500); assert.equal((await h.tell({})).reads, 3, 'two taps on Refresh, one fetch');
     await h.kill(); await p.see('lost'); await h.start({ initialFloors: [] }); await p.ended;
   }),
   'the real Hub server turns the radiator, and says so when it does not': () => home(async (h) => {

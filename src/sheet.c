@@ -730,17 +730,26 @@ void sheet_settings(void) {
     slide_in();
     settings_sync();
 }
+/* Refresh, then the spinner, then how it went for a moment, then Refresh again */
+#define RESULT_MS 2500
+static void result_read(lv_timer_t *t) { (void)t; settings_sync(); }
 static void settings_sync(void) {
     if (!settings_value[0]) return;
-    static bool asked;
+    static bool asked, telling;
+    static uint32_t told_at;
     bool loading = home->plan == PLAN_LOADING;
     w_put(settings_value[0], home->link == LINK_NO_WIFI ? "Not connected" : home->wifi);
     w_put(settings_value[1], home->hub_connected ? home->name : home->link == LINK_JOINING ? "Connecting" : "Not reachable");
     w_put(settings_value[2], loading ? "" : home->plan == PLAN_FAILED ? "Couldn't refresh" : "Up to date");
     w_put(settings_value[3], home->version);
-    asked |= loading;
-    if (home->plan == PLAN_FAILED) asked = false;                /* offer it again */
-    w_show(plan_key, !loading && !asked && home->hub_connected);
+    if (asked && !loading) {
+        telling = true; told_at = lv_tick_get();
+        lv_timer_set_repeat_count(lv_timer_create(result_read, RESULT_MS + 20, NULL), 1);
+    }
+    asked = loading;
+    if (telling && lv_tick_elaps(told_at) > RESULT_MS) telling = false;
+    w_tint(settings_value[2], home->plan == PLAN_FAILED ? 0xFF8A80 : C_MUTED);
+    w_show(plan_key, !loading && !telling && home->hub_connected);
     w_show(settings_value[2], !loading && lv_obj_has_flag(plan_key, LV_OBJ_FLAG_HIDDEN));
     brand_busy(&plan_busy, lv_obj_get_parent(plan_key), 24, W - 2 * PAD - 32, 2 * 58 + 29, loading);
 }
