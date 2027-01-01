@@ -1,10 +1,9 @@
-/* First-time setup. Networks and joining are stand-ins for now; finding the Hub and the QR come from panel_pairing().
- * To see each problem in the simulator: password "wrongpass" is refused, "Neighbour" has no Hub, and on
- * "Home Wi-Fi Guest" the first code runs out. */
+/* First-time setup. Networks come from wifi.h; finding the Hub and the QR from panel_pairing(). */
 #include <string.h>
 #include "ui_int.h"
+#include "wifi.h"
 
-typedef enum { HELLO, WIFI, PASSWORD, JOINING, FINDING, NO_HUB, SCAN, ROOMS, DONE } step_t;
+typedef enum { HELLO, WIFI, PASSWORD, JOINING, NOT_JOINED, FINDING, NO_HUB, SCAN, ROOMS, DONE } step_t;
 static home_t *home;
 static void (*done_cb)(void);
 static lv_obj_t *root, *view, *entry, *join, *rows;
@@ -12,14 +11,12 @@ static lv_timer_t *timer;               /* the one step waiting to happen */
 static bool scanned, wrong, short_way;
 static lv_obj_t *qr, *hint;
 static int shown;                       /* which QR is on screen */
-static const char *network;
+static char network[33];
 static bool moving;                     /* ignore taps while pages change */
 static void show(step_t step, bool back);
 
-static const struct { const char *name; bool locked; } networks[] = {
-    { "Home Wi-Fi", true }, { "Home Wi-Fi Guest", false }, { "Neighbour", false },
-};
-#define NETWORKS 3
+static network_t networks[MAX_NETWORKS];
+static int network_n;
 static void ax_shake(void *o, int32_t v);
 
 static lv_obj_t *title(const char *s, int y) {
@@ -37,7 +34,7 @@ static void go_back(lv_event_t *e) { if (!moving) show((step_t)(intptr_t)lv_even
 static void timed(lv_timer_t *t) {
     step_t next = (step_t)(intptr_t)lv_timer_get_user_data(t);
     timer = NULL;                       /* LVGL removes it after this one run */
-    show(next, next == PASSWORD);
+    show(next, false);
 }
 static void after(int ms, step_t step) {
     timer = lv_timer_create(timed, (uint32_t)ms, (void *)(intptr_t)step);
@@ -46,14 +43,15 @@ static void after(int ms, step_t step) {
 static void pick(lv_event_t *e) {
     if (moving) return;
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    network = networks[i].name;
+    strcpy(network, networks[i].name);
     wrong = false;
+    if (!networks[i].locked) wifi_join(network, "");
     show(networks[i].locked ? PASSWORD : JOINING, false);
 }
 static void on_join(lv_event_t *e) {
     (void)e;
     if (moving || !entry || strlen(lv_textarea_get_text(entry)) < 8) return;
-    wrong = !strcmp(lv_textarea_get_text(entry), "wrongpass");
+    wifi_join(network, lv_textarea_get_text(entry));
     show(JOINING, false);
 }
 static void typed(lv_event_t *e) {
@@ -143,29 +141,51 @@ static void ax_shake(void *o, int32_t v) { lv_obj_set_style_translate_x(o, lv_tr
 /* ---- networks: grey rows while looking, then the real ones ---- */
 static void networks_in(void) {
     lv_obj_clean(rows);
-    for (int i = 0; i < NETWORKS; i++) {
-        lv_obj_t *r = w_box(rows, 0, i * 84, 500, 74, C_CARD, 22);
-        lv_obj_align(w_text(r, networks[i].name, &inter_18, C_TEXT), LV_ALIGN_LEFT_MID, 24, 0);
+    if (network_n > 5) lv_obj_add_flag(rows, LV_OBJ_FLAG_SCROLLABLE);
+    for (int i = 0; i < network_n; i++) {
+        lv_obj_t *r = w_box(rows, 0, i * 84, 500, 74, C_CARD, 22), *n = w_text(r, networks[i].name, &inter_18, C_TEXT);
+        lv_label_set_long_mode(n, LV_LABEL_LONG_DOT);
+        lv_obj_set_size(n, 380, 24);
+        lv_obj_align(n, LV_ALIGN_LEFT_MID, 24, 0);
         lv_obj_align(w_text(r, I_WIFI, &icons_22, C_TEXT), LV_ALIGN_RIGHT_MID, -22, 0);
         if (networks[i].locked) lv_obj_align(w_text(r, I_LOCK, &icons_22, C_MUTED), LV_ALIGN_RIGHT_MID, -58, 0);
         w_tap(r, pick, (void *)(intptr_t)i);
-        if (!scanned) w_fade_in(r, 260, i * 80);
+        if (!scanned && i < 5) w_fade_in(r, 260, i * 80);
     }
     scanned = true;
 }
-static void found(lv_timer_t *t) { (void)t; timer = NULL; networks_in(); }
+static void found(lv_timer_t *t) {
+    (void)t;
+    if (moving) return;
+    int n = wifi_found(networks, MAX_NETWORKS);
+    if (!n) wifi_look();                /* nothing heard yet: keep looking */
+    if (n <= 0) return;
+    network_n = n;
+    lv_timer_delete(timer); timer = NULL;
+    networks_in();
+}
+static void joined(lv_timer_t *t) {
+    (void)t;
+    if (moving) return;
+    wifi_state_t s = wifi_state();
+    if (s == WIFI_ON) { home->wifi = network; show(short_way ? DONE : FINDING, false); }
+    else if (s == WIFI_WRONG) { wrong = true; show(PASSWORD, true); }
+    else if (s != WIFI_TRYING) show(NOT_JOINED, false);
+}
 static void wifi_page(void) {
     title("Choose Wi-Fi", 70);
     rows = w_box(view, 262, 140, 500, 420, C_BG, 0);
+    lv_obj_set_scroll_dir(rows, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(rows, LV_SCROLLBAR_MODE_OFF);
     if (scanned) { networks_in(); return; }
-    for (int i = 0; i < NETWORKS; i++) {
+    wifi_look();
+    for (int i = 0; i < 3; i++) {
         lv_obj_t *r = w_box(rows, 0, i * 84, 500, 74, C_CARD, 22);
         w_box(r, 24, 28, 190 - i * 30, 18, C_KEY, 9);
         w_box(r, 454, 26, 22, 22, C_KEY, 11);
         w_loop(r, ax_opa, 255, 120, 620 + i * 60, true);
     }
-    timer = lv_timer_create(found, 1700, NULL);
-    lv_timer_set_repeat_count(timer, 1);
+    timer = lv_timer_create(found, 100, NULL);
 }
 static void busy_page(const char *what) {
     brand_mark(view, (PANEL_W - MARK) / 2, 180, false, true);
@@ -232,14 +252,15 @@ static void show(step_t step, bool back) {
             w_fade_in(brand_words(view, 284), 600, 900);
             lv_obj_t *n = note("Welcome home", 344);
             lv_obj_t *b = brand_button(view, "Set up", (PANEL_W - 220) / 2, 430, 220, 60);
-            w_tap(b, go, (void *)(intptr_t)(panel_has_wifi() ? WIFI : FINDING));
+            w_tap(b, go, (void *)(intptr_t)(panel_has_wifi() && wifi_state() != WIFI_ON ? WIFI : FINDING));
             w_fade_in(n, 600, 1300);
             w_fade_in(b, 500, 1600);
             return;
         }
         case WIFI: wifi_page(); break;
         case PASSWORD: password_page(); break;
-        case JOINING: home->wifi = network; busy_page("Joining Wi-Fi"); after(1700, wrong ? PASSWORD : short_way ? DONE : FINDING); break;
+        case JOINING: busy_page("Joining Wi-Fi"); timer = lv_timer_create(joined, 100, NULL); break;
+        case NOT_JOINED: scanned = false; problem_page("Couldn't join", "The Wi-Fi didn't answer", "Try again", WIFI, false); break;
         case FINDING:
             busy_page("Finding your Hub");
             panel_ask(ASK_PAIR);

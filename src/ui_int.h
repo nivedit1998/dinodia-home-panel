@@ -2,6 +2,7 @@
 #define UI_INT_H
 #include "lvgl.h"
 #include "ui.h"
+#define SOFT (LV_COLOR_DEPTH > 16)        /* the board draws in 16-bit colour, where a soft fade shows stripes: plain there */
 
 /* Deep navy, the design's own. One flat colour: fades mix towards it, which needs no blending. */
 #define C_BG      0x0B0F17

@@ -88,9 +88,13 @@ static void arc(lv_layer_t *l, int x, int y, int r, int from, int to, uint32_t c
 /* a room's floor: a little light from above */
 static void floor_fill(lv_layer_t *l, int x1, int y1, int x2, int y2, uint32_t c) {
     lv_draw_rect_dsc_t d; lv_draw_rect_dsc_init(&d);
+#if SOFT
     d.bg_grad.dir = LV_GRAD_DIR_VER; d.bg_grad.stops_count = 2;
     d.bg_grad.stops[0] = (lv_gradient_stop_t){ .color = lv_color_hex(ink(mix(c, 0xFFFFFF, 5))), .opa = LV_OPA_COVER, .frac = 0 };
     d.bg_grad.stops[1] = (lv_gradient_stop_t){ .color = lv_color_hex(ink(mix(c, 0x000000, 14))), .opa = LV_OPA_COVER, .frac = 255 };
+#else
+    d.bg_color = lv_color_hex(ink(c));
+#endif
     lv_area_t a = { x1, y1, x2 - 1, y2 - 1 };
     lv_draw_rect(l, &d, &a);
 }
@@ -328,6 +332,7 @@ lv_obj_t *plan_create(lv_obj_t *parent, home_t *h, void (*on_room)(int)) {
     glow_make();
     for (int i = 0; i < MAX_FLOORS * MAX_ROOMS; i++) (&cells[0][0])[i] = (cell_t){ .warm = 50, .appear = 100 };
     plan = w_box(parent, 0, VIEW_Y - 4, PANEL_W, VIEW_H + 8, C_BG, 0);
+    lv_obj_set_style_bg_opa(plan, LV_OPA_TRANSP, 0);      /* the page behind is this colour already: painting it twice costs the board a third of a frame */
     lv_obj_add_flag(plan, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(plan, draw, LV_EVENT_DRAW_MAIN_END, NULL);
     lv_obj_add_event_cb(plan, tapped, LV_EVENT_CLICKED, NULL);

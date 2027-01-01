@@ -8,7 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
@@ -130,24 +129,8 @@ port_conn_t *port_connect(port_hub_t *at, uint8_t seen[32]) {
     return connect_as(at, at->host, seen, own);
 }
 
-/* one line, without its ending; false if it is too long or the connection ends */
-static bool read_line(SSL *s, char *out, size_t size) {
-    for (size_t n = 0; n < size; n++) {
-        if (SSL_read(s, out + n, 1) != 1) return false;
-        if (out[n] == '\n') { out[n && out[n - 1] == '\r' ? n - 1 : n] = 0; return true; }
-    }
-    return false;
-}
 static bool read_all(SSL *s, char *out, size_t n) {
     for (size_t at = 0; at < n;) { int got = SSL_read(s, out + at, (int)(n - at)); if (got <= 0) return false; at += (size_t)got; }
-    return true;
-}
-static bool read_size(const char *t, int base, size_t limit, size_t *out) {
-    char *end;
-    if (!strchr("0123456789abcdefABCDEF", *t) || !*t) return false;
-    unsigned long long v = strtoull(t, &end, base);
-    if ((*end && *end != ';' && *end != ' ') || v > limit) return false;
-    *out = (size_t)v;
     return true;
 }
 bool port_ready(port_conn_t *c, int ms) {
@@ -156,40 +139,4 @@ bool port_ready(port_conn_t *c, int ms) {
 }
 bool port_read(port_conn_t *c, void *out, size_t n) { return read_all(c->ssl, out, n); }
 bool port_write(port_conn_t *c, const void *in, size_t n) { return SSL_write(c->ssl, in, (int)n) == (int)n; }
-int port_request(port_conn_t *c, const char *method, const char *path, const char *bearer, const char *body, size_t limit, char **reply) {
-    char head[1024], line[1024];
-    size_t n = 0, total = 0, length = body ? strlen(body) : 0;
-    int status, used = snprintf(head, sizeof head, "%s %s HTTP/1.1\r\nHost: %s\r\nX-Dinodia-Panel-Contract: 1\r\n%s%s%s", method, path, c->host,
-                                bearer ? "Authorization: Bearer " : "", bearer ? bearer : "", bearer ? "\r\n" : "");
-    if (body) used += snprintf(head + used, sizeof head - (size_t)used, "Content-Type: application/json\r\nContent-Length: %zu\r\n", length);
-    *reply = NULL;
-    if ((size_t)used + 3 > sizeof head) return -1;
-    strcpy(head + used, "\r\n");
-    bool sent = SSL_write(c->ssl, head, used + 2) == used + 2 && (!length || SSL_write(c->ssl, body, (int)length) == (int)length);
-    port_wipe(head, sizeof head);
-    if (!sent || !read_line(c->ssl, line, sizeof line) || sscanf(line, "HTTP/1.1 %3d", &status) != 1) return -1;
-    bool chunked = false, sized = false;
-    int lines = 0;
-    for (;;) {
-        if (++lines > 60 || !read_line(c->ssl, line, sizeof line)) return -1;
-        if (!*line) break;
-        if (!strncasecmp(line, "Transfer-Encoding: chunked", 26)) chunked = true;
-        if (!strncasecmp(line, "Content-Length: ", 16)) { if (!read_size(line + 16, 10, limit, &total)) return -1; sized = true; }
-    }
-    if (chunked == sized) return -1;
-    char *out = calloc(1, limit + 1);
-    if (!out) return -1;
-    bool ok;
-    if (sized) ok = read_all(c->ssl, out, total);
-    else for (;;) {
-        ok = read_line(c->ssl, line, sizeof line) && read_size(line, 16, limit - n, &total);
-        if (!ok) break;
-        if (!total) { while ((ok = read_line(c->ssl, line, sizeof line)) && *line) if (++lines > 80) { ok = false; break; } break; }
-        ok = read_all(c->ssl, out + n, total) && read_line(c->ssl, line, sizeof line) && !*line;
-        if (!ok) break;
-        n += total;
-    }
-    if (!ok) { free(out); return -1; }
-    *reply = out;
-    return status;
-}
+void port_date(const char *http_date) { (void)http_date; }         /* the Mac has a clock */

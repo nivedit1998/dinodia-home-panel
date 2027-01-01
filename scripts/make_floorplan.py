@@ -67,6 +67,10 @@ for i, (title, rooms) in enumerate(FLOORS):
     out += ["static room_t %s_rooms[] = {" % p] + defs + ["};", ""]
     floors.append('    {"%s",%s},' % (title, ",".join("%s_%s,N(%s_%s)" % (p, n, p, n) for n in ("walls", "windows", "doors", "furniture", "rooms"))))
 out += ["static floor_t floors[] = {"] + floors + ["};",
-        'static home_t home = { .name = "Sample home", .wifi = "Home Wi-Fi", .version = "Simulator", .update = NONE, .floors = floors, .floor_count = 2, .hub_connected = true };',
-        "home_t *sample_home(void) { return &home; }"]
+        "static home_t home;                      /* filled at the start: too big to keep ready-made on the board */",
+        "home_t *sample_home(void) {",
+        "    if (!home.floors) {",
+        '        home.name = "Sample home"; home.wifi = "Home Wi-Fi"; home.version = "Simulator"; home.update = NONE;',
+        "        home.floors = floors; home.floor_count = 2; home.hub_connected = true;",
+        "    }", "    return &home;", "}"]
 (pathlib.Path(__file__).parent.parent / "src/sample_home.c").write_text("\n".join(out) + "\n")

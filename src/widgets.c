@@ -24,8 +24,12 @@ lv_obj_t *w_box(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color, in
 
 lv_obj_t *w_card(lv_obj_t *parent, int x, int y, int w, int h) {
     lv_obj_t *o = w_box(parent, x, y, w, h, 0x202632, 16);
+#if SOFT
     lv_obj_set_style_bg_grad_color(o, lv_color_hex(0x171C26), 0);
     lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
+#else
+    lv_obj_set_style_bg_color(o, lv_color_hex(0x1B212C), 0);
+#endif
     lv_obj_set_style_border_color(o, lv_color_hex(0x343C4A), 0);
     lv_obj_set_style_border_width(o, 1, 0);
     return o;

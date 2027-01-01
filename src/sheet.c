@@ -346,6 +346,7 @@ static void on_row(lv_event_t *e) {
 static void rows_build(const device_t *d) {
     const stored_device_t *data = device_data(home, d);
     lv_obj_t *area = w_box(detail, 0, 74, W, H - 74, C_BG, 0);
+    lv_obj_set_style_bg_opa(area, LV_OPA_TRANSP, 0);
     lv_obj_add_flag(area, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(area, LV_DIR_VER);
     int y = 0;
@@ -572,6 +573,7 @@ static void clear(void) {
     memset(row, 0, sizeof row);
     memset(warm_tile, 0, sizeof warm_tile);
     list = w_box(sheet, 0, 0, W - 1, H, C_BG, 0);
+    lv_obj_set_style_bg_opa(list, LV_OPA_TRANSP, 0);
 }
 static void slide_in(void) {
     int x = open ? lv_obj_get_x(sheet) : PANEL_W;
@@ -641,6 +643,7 @@ void sheet_room(room_t *r) {
     header(list, r->name);
     int y = 68;
     lv_obj_t *grid = w_box(list, 0, y, W - 1, H - y, C_BG, 0);
+    lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
     lv_obj_add_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(grid, LV_DIR_VER);
     bool arriving = !was_open || r != before;

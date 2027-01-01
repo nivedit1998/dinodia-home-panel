@@ -1,0 +1,10 @@
+# The panel's own variables (the home, its messages and floor plans) live in PSRAM; the display keeps the fast memory.
+[scheme:panel_psram]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:panel]
+archive: libmain.a
+entries:
+    * (panel_psram)

@@ -40,4 +40,5 @@ const char *port_host(const port_conn_t *c);                         /* the Host
 bool port_ready(port_conn_t *c, int wait_ms);                        /* something to read, or it ended */
 bool port_read(port_conn_t *c, void *out, size_t n);                 /* all n bytes */
 bool port_write(port_conn_t *c, const void *in, size_t n);
+void port_date(const char *http_date);                                /* from every Hub answer; the board sets its wall clock by it */
 #endif

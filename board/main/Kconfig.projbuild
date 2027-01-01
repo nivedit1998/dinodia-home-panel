@@ -1,0 +1,8 @@
+menu "Dinodia Home Panel"
+    config PANEL_SAMPLE
+        bool "Show the sample home, with no Wi-Fi or Hub"
+        default n
+    config PANEL_BENCH
+        bool "Accept taps and send pictures and frame times over the USB cable (never in a real home)"
+        default n
+endmenu

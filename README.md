@@ -123,7 +123,7 @@ Chosen to suit the ESP32-P4: position, colour, opacity, lines and arcs. No blur,
 
 ## Target board
 
-Waveshare ESP32-P4-WIFI6-Touch-LCD-7B (SKU 32510), 1024 × 600.
+Waveshare ESP32-P4-WIFI6-Touch-LCD-7B. Build, install and restore steps: [board/README.md](board/README.md).
 
 ## Rules
 

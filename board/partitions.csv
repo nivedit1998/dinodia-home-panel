@@ -1,0 +1,7 @@
+# name,   type, subtype, offset,  size     (two app slots, so a panel can later be updated over Wi-Fi)
+nvs,      data, nvs,     0x10000, 0x10000
+otadata,  data, ota,     ,        0x2000
+phy_init, data, phy,     ,        0x1000
+ota_0,    app,  ota_0,   ,        6M
+ota_1,    app,  ota_1,   ,        6M
+sample,   data, spiffs,  ,        1M

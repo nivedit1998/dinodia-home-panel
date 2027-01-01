@@ -61,5 +61,11 @@ static floor_t floors[] = {
     {"Ground floor",g_walls,N(g_walls),g_windows,N(g_windows),g_doors,N(g_doors),g_furniture,N(g_furniture),g_rooms,N(g_rooms)},
     {"First floor",f_walls,N(f_walls),f_windows,N(f_windows),f_doors,N(f_doors),f_furniture,N(f_furniture),f_rooms,N(f_rooms)},
 };
-static home_t home = { .name = "Sample home", .wifi = "Home Wi-Fi", .version = "Simulator", .update = NONE, .floors = floors, .floor_count = 2, .hub_connected = true };
-home_t *sample_home(void) { return &home; }
+static home_t home;                      /* filled at the start: too big to keep ready-made on the board */
+home_t *sample_home(void) {
+    if (!home.floors) {
+        home.name = "Sample home"; home.wifi = "Home Wi-Fi"; home.version = "Simulator"; home.update = NONE;
+        home.floors = floors; home.floor_count = 2; home.hub_connected = true;
+    }
+    return &home;
+}

@@ -6,7 +6,7 @@
 
 static home_t *home;
 static lv_obj_t *page, *clock_text, *floor_title, *link_dot, *link_text, *seg, *pill, *seg_text[MAX_FLOORS], *idle, *idle_clock, *idle_info, *gear_icon;
-static int seg_w = 156, floor_i, hour = 9, minute = 41, idle_seconds = 60;
+static int seg_w = 156, floor_i, hour = -1, minute, idle_seconds = 60;
 static bool idle_on, ready;
 static uint32_t plan_id;
 static const char *shown_floor = "";       /* names are constants */
@@ -58,7 +58,9 @@ static void floors_build(void) {
     lv_obj_set_x(seg, (PANEL_W - n * seg_w - 8) / 2);
     pill = w_card(seg, 4, 3, seg_w, 42);
     w_paint(pill, 0x4A5060);
+#if SOFT
     lv_obj_set_style_bg_grad_color(pill, lv_color_hex(0x363C49), 0);
+#endif
     lv_obj_set_style_border_color(pill, lv_color_hex(0x757C8C), 0);
     for (int i = 0; i < n; i++) {
         lv_obj_t *b = w_box(seg, 4 + i * seg_w, 0, seg_w, 48, 0, 0);
@@ -86,7 +88,7 @@ static void new_plan(void) {
 
 static void show_time(void) {
     char t[8];
-    snprintf(t, sizeof t, "%d:%02d", hour, minute);
+    if (hour < 0) *t = 0; else snprintf(t, sizeof t, "%d:%02d", hour, minute);      /* not known until the Hub answers */
     lv_label_set_text(clock_text, t);
     lv_label_set_text(idle_clock, t);
     /* move a little each minute so nothing burns in */
@@ -176,6 +178,7 @@ void ui_init(home_t *h, bool setup, void (*backlight)(int)) {
     lv_obj_set_style_text_align(floor_title, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(floor_title, LV_ALIGN_TOP_MID, 0, 20);
     lv_obj_t *info = w_box(page, 0, 0, LV_SIZE_CONTENT, 40, C_BG, 0);
+    lv_obj_set_style_bg_opa(info, LV_OPA_TRANSP, 0);
     lv_obj_align(info, LV_ALIGN_TOP_RIGHT, -74, 11);
     lv_obj_set_flex_flow(info, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(info, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);

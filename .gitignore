@@ -2,3 +2,8 @@ build/
 *.bmp
 .DS_Store
 .env*
+toolkit/
+board/build/
+board/managed_components/
+board/sdkconfig
+board/sdkconfig.old
