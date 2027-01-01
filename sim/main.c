@@ -31,7 +31,11 @@ static home_t *shown_home;
 void panel_ask(ask_t what) { if (live) link_ask(what); else hub_ask(what); }
 void panel_pairing(pairing_t *out) { if (live) link_pairing(out); else hub_pairing(out); }
 bool panel_has_wifi(void) { return !on_network; }
-static bool arrived(int ms) { return live ? link_poll(shown_home) : hub_tick(ms); }
+static bool arrived(int ms) {
+    if (!live) return hub_tick(ms);
+    link_quiet(lv_display_get_inactive_time(NULL) > 6000);
+    return link_poll(shown_home);
+}
 
 static uint32_t frame[PANEL_W * PANEL_H];
 static uint32_t now_ms;
@@ -124,6 +128,7 @@ static const char *words(void) {
         for (int i = 0; i < shown_home->floors[f].room_count; i++) { const room_t *r = &shown_home->floors[f].rooms[i]; n += snprintf(t + n, sizeof t - (size_t)n, " %s %dx%d", r->name, r->area[0].w, r->area[0].h); }
         n += snprintf(t + n, sizeof t - (size_t)n, "]");
     }
+    if (shown_home->update != NONE) n += snprintf(t + n, sizeof t - (size_t)n, " updating %d", shown_home->update);
     snprintf(t + n, sizeof t - (size_t)n, " <%s> message: %s", ui_showing(), ui_message());
     return t;
 }

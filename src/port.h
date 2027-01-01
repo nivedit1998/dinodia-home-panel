@@ -34,6 +34,7 @@ typedef struct port_conn port_conn_t;
 port_conn_t *port_connect(port_hub_t *at, uint8_t seen[32]);
 /* HTTP status, or -1 if there was no complete answer of at most `limit` bytes. No redirect is followed. Free *reply. */
 int port_request(port_conn_t *c, const char *method, const char *path, const char *bearer, const char *body, size_t limit, char **reply);
+bool port_fetch(port_conn_t *c, const char *path, const char *bearer, void *out, size_t n);      /* GET, and exactly n bytes */
 void port_close(port_conn_t *c);
 /* the same connection, byte by byte, for the live feed */
 const char *port_host(const port_conn_t *c);                         /* the Host header: the Hub's own name from its certificate */
@@ -41,4 +42,13 @@ bool port_ready(port_conn_t *c, int wait_ms);                        /* somethin
 bool port_read(port_conn_t *c, void *out, size_t n);                 /* all n bytes */
 bool port_write(port_conn_t *c, const void *in, size_t n);
 void port_date(const char *http_date);                                /* from every Hub answer; the board sets its wall clock by it */
+
+/* ---- this panel's own software ---- */
+const char *port_board(void);
+const char *port_version(void);                                      /* "1.2.3"; "": it cannot be updated here */
+bool port_release_signed(const void *in, size_t n, const uint8_t signature[64]);      /* Ed25519, the owner's release key */
+bool port_update_try(const char *version);                           /* counts; false once it has failed too often */
+bool port_update_write(const uint8_t *image, size_t n, const char *version, void (*say)(int));    /* to the spare slot, to run next */
+void port_restart(void);
+void port_update_good(void);                                         /* this version reached the Hub: keep it */
 #endif

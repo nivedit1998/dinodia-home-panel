@@ -11,7 +11,7 @@ const folder = () => { const d = path.join(work, String(++n)); fs.mkdirSync(d); 
 
 async function startHub(port = 0, more = {}) {      // more.wrap: put a stand-in for later steps in front of Codex's Hub
   const directory = more.directory || folder(), tls = more.tls || testCertificate(directory), fixture = makeFixture(), seen = [];
-  const server = createDisposableHub({ directory, ...tls, jobCode: 'job', fixture, ...(more.now && { now: more.now }) });
+  const server = createDisposableHub({ directory, ...tls, jobCode: 'job', fixture, ...(more.now && { now: more.now }), ...(more.firmware && { firmware: more.firmware }) });
   server.prependListener('request', (req, res) => { seen.push(req.method + ' ' + req.url); more.request?.(req, res); });
   server.prependListener('upgrade', (req) => more.request?.(req, null));
   more.wrap?.(server);
@@ -28,9 +28,11 @@ async function startHub(port = 0, more = {}) {      // more.wrap: put a stand-in
 const setup = ['--wait', '2300', '--tap', '512,460', '--wait', '2300', '--tap', '500,261'], scan = ['--until', 'scan', '--wait', '1200', '--shot', 'PHOTO'];
 // Welcome, open Wi-Fi network, then wait for the QR and photograph it
 const startPanel = (port, ...then) => runPanel(['--test-hub', String(port)], ...setup, ...scan, ...then);
+let env = process.env;
+const setEnv = (more) => { env = { ...process.env, ...more }; };
 function runPanel(how, ...then) {
   const d = folder(), photo = path.join(d, 'qr.bmp'), shot = path.join(d, 'home.bmp'), auto = path.join(d, 'auto.bmp'); let error = '';
-  const p = spawn(panelProgram, [...how, '--script', ...then.map((a) => ({ SHOT: shot, AUTO: auto, PHOTO: photo })[a] || a)]);
+  const p = spawn(panelProgram, [...how, '--script', ...then.map((a) => ({ SHOT: shot, AUTO: auto, PHOTO: photo })[a] || a)], { env });
   const saw = []; let out = '';
   p.stdout.on('data', (t) => { out += t; const l = out.split('\n'); out = l.pop(); saw.push(...l.map((x) => x.replace(/^saw /, ''))); });
   p.stderr.on('data', (t) => { error += t; });
@@ -58,4 +60,4 @@ async function runAll(tests) {                          // separate Hubs and por
   finished = true;
   process.exit(results.length && results.every(Boolean) ? 0 : 1);
 }
-module.exports = { assert, fs, path, https, hubOs, wait, folder, startHub, startPanel, runPanel, setup, scan, readQr, enrol, confirms, runAll, testCertificate, once };
+module.exports = { setEnv, assert, fs, path, https, hubOs, wait, folder, startHub, startPanel, runPanel, setup, scan, readQr, enrol, confirms, runAll, testCertificate, once };

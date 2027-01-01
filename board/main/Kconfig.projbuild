@@ -5,4 +5,17 @@ menu "Dinodia Home Panel"
     config PANEL_BENCH
         bool "Accept taps and send pictures and frame times over the USB cable (never in a real home)"
         default n
+    config PANEL_BREAK
+        int "Be a bad version on purpose: 1 crashes at the start, 2 never counts as working"
+        depends on PANEL_BENCH
+        default 0
+    config PANEL_RELEASE_KEY
+        string "Public key that signs panel software (Ed25519, hex)"
+        default "4e50115ae000ce6998cd974a28ea8543ecbde897b86d4d670bc0a7b8fc4aa784"
+    config PANEL_TRIAL_SECONDS
+        int "How long a new version has to reach the Hub before the old one returns"
+        default 600
+    config PANEL_QUIET_SECONDS
+        int "How long nobody has touched the panel before it may install and restart"
+        default 120
 endmenu

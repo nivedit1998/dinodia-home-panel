@@ -127,6 +127,16 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 1.6.3
+  espressif/libsodium:
+    component_hash: d4066b373fc6d4c5196db42aeea7faef4ac7f3080af96c2b74e2476c08b78dc1
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=4.2'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 1.0.22~1
   espressif/mdns:
     component_hash: 29c9a54a0ac5bc47ef6bc6fad0e25562e93e4daba858a9742b7a8e3c3077503f
     dependencies:
@@ -203,10 +213,11 @@ dependencies:
 direct_dependencies:
 - espressif/esp_hosted
 - espressif/esp_wifi_remote
+- espressif/libsodium
 - espressif/mdns
 - idf
 - lvgl/lvgl
 - waveshare/esp32_p4_wifi6_touch_lcd_7b
-manifest_hash: 345546850255117f9ce398ba653c80d7f06b1e6b50bfe3db650075928fb02e71
+manifest_hash: 9fd93292988520c259212ff642a10d8c0fb9fcbd6b8b7d66ec654c593ed7d944
 target: esp32p4
 version: 2.0.0

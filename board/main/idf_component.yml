@@ -4,4 +4,5 @@ dependencies:
   waveshare/esp32_p4_wifi6_touch_lcd_7b: "2.0.0"      # display, touch, backlight
   espressif/esp_wifi_remote: "1.6.3"                  # Wi-Fi lives on the ESP32-C6 beside the P4
   espressif/esp_hosted: ">=2.11,<3.0"
+  espressif/libsodium: "^1.0.20"                      # checks the release signature; mbedTLS has no Ed25519
   espressif/mdns: "^1.8"

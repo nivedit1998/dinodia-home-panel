@@ -9,6 +9,7 @@ bool link_start(void);                         /* picks up a saved pairing first
 bool link_paired(void);                        /* ask only right after link_start */
 bool link_poll(home_t *home);                  /* hand over what arrived; true if the screens need redrawing */
 void link_ask(ask_t what);
+void link_quiet(bool quiet);                    /* nobody has touched the panel for a while: new software may be installed */
 void link_pairing(pairing_t *out);
 
 /* ---- the message rules, shared with the tests ---- */

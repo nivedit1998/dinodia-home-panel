@@ -6,6 +6,7 @@
 #include "link.h"
 #include "cJSON.h"
 #include "events.h"
+#include "update.h"
 #define ROUTE "/api/dinodia/panel/v1"
 #define QR_MS (5 * 60 * 1000)
 #define POLL_MS 4000                    /* a Hub allows 20 requests a minute */
@@ -228,8 +229,9 @@ static struct {
     int questions;
     bool replan, plan_bad, plan_asked;                  /* read the floor plan now; later; someone is waiting for it */
     bool plan_fetch;                                    /* and have the Hub look for a newer one: only ever a person's tap */
+    int update; bool quiet;                             /* see update.h */
     bool resnap, refused;                               /* the screens need a snapshot; they could not use the last one */
-} shared = { .link = LINK_JOINING };
+} shared = { .link = LINK_JOINING, .update = NONE };
 
 static int64_t now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000; }
 static void rest(int ms) {                              /* or until the screens ask for something */
@@ -567,6 +569,12 @@ static visit_t visit(port_conn_t **feed) {
     port_close(c);
     return status == 401 ? SESSION_OVER : status == 409 ? AGAIN : FAILED;
 }
+static port_conn_t *to_hub(void) { return pinned(&trust, key); }
+static void say_update(int percent) {
+    pthread_mutex_lock(&lock);
+    if (shared.update != percent) { shared.update = percent; shared.changed = true; }
+    pthread_mutex_unlock(&lock);
+}
 /* Stay on the feed until it ends or a new snapshot is needed. */
 static visit_t follow(port_conn_t *feed) {
     int64_t heard = now_ms(), pinged = heard;
@@ -578,7 +586,7 @@ static visit_t follow(port_conn_t *feed) {
         if (f == FEED_TEXT) hand_over(EVENT, event);
         pthread_mutex_lock(&lock);
         bool stop = shared.pair, again = shared.resnap, refused = shared.refused, work = shared.commands, ask = shared.questions;
-        bool replan = shared.replan, fetch = shared.plan_fetch;
+        bool replan = shared.replan, fetch = shared.plan_fetch, quiet = shared.quiet;
         plan_wanted |= replan || shared.plan_bad;
         shared.hurry = shared.replan = shared.plan_bad = shared.plan_fetch = false;
         pthread_mutex_unlock(&lock);
@@ -594,6 +602,7 @@ static visit_t follow(port_conn_t *feed) {
             if (c) read_plan(c); else hand_over(NO_PLAN, strdup(""));
             port_close(c);
         }
+        if (!work && !ask) update_step(to_hub, session, quiet, say_update);
         if (!work && t - session_at > RENEW_MS) return SESSION_OVER;
         t = now_ms();
         if (f == FEED_TEXT || events_heard()) heard = pinged = good_at = t;
@@ -618,7 +627,9 @@ static void *worker(void *unused) {
         if (v == OPEN) {
             good_at = now_ms(); renewed = false;
             say_link(LINK_LIVE);
+            update_look();
             v = follow(feed);
+            update_stop();
             port_close(feed);
         }
         if (v == SESSION_OVER) { port_wipe(session, sizeof session); if (!renewed) { renewed = true; continue; } v = FAILED; }
@@ -654,7 +665,7 @@ bool link_poll(home_t *home) {
     static struct { int kind; char *json; } in[MAX_MESSAGES];
     pthread_mutex_lock(&lock);
     bool changed = shared.changed, removed = shared.removed, forget = shared.forget, fresh = false, refused = false;
-    int count = shared.messages;
+    int count = shared.messages, update = shared.update;
     link_t link = shared.link;
     char home_id[ID_SIZE], panel_id[ID_SIZE];
     strcpy(home_id, shared.home_id); strcpy(panel_id, shared.panel_id);
@@ -665,6 +676,7 @@ bool link_poll(home_t *home) {
     if (!changed) return false;
     if (forget) home_forget(home);
     home->removed = removed;
+    home->update = update;
     home->store.send = queue_command;
     store_expect(&home->store, home_id, panel_id);
     bool plan_bad = false;
@@ -693,6 +705,7 @@ bool link_poll(home_t *home) {
     }
     pthread_mutex_unlock(&lock);
     home_link(home, refused ? LINK_NO_HUB : link);
+    if (fresh) port_update_good();                      /* the screens, Wi-Fi and the Hub all work */
     return true;
 }
 void link_ask(ask_t what) {
@@ -703,4 +716,5 @@ void link_ask(ask_t what) {
     pthread_cond_signal(&nudge);
     pthread_mutex_unlock(&lock);
 }
+void link_quiet(bool quiet) { pthread_mutex_lock(&lock); shared.quiet = quiet; pthread_mutex_unlock(&lock); }
 void link_pairing(pairing_t *out) { pthread_mutex_lock(&lock); *out = shared.pairing; pthread_mutex_unlock(&lock); }

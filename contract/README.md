@@ -24,7 +24,9 @@ Panel limits today: 8 tiles and 3 heaters per room, 4 controls beyond the standa
 
 **Strict and tolerant.** The Hub sends only what its own current validators accept, and checks each panel message against the exact panel schema before it leaves; that is where a mistake is stopped. A panel may be older than its Hub, so it skips a control whose `valueType` it does not know, treats an unknown `interactionKind` or reason as read-only, and ignores extra fields. It refuses a whole message only when the envelope, Home, panel or an ID is wrong. Requests from a panel are always checked exactly: an extra field is refused.
 
-The panel sends `X-Dinodia-Panel-Contract: 1`. Additions that an old panel can ignore keep version 1. Anything else is version 2, and the Hub serves both until no paired panel needs the old one. Panel software updates are separate later work.
+The panel sends `X-Dinodia-Panel-Contract: 1`. Additions that an old panel can ignore keep version 1. Anything else is version 2, and the Hub serves both until no paired panel needs the old one. Its own software version goes in `X-Dinodia-Panel-Version`.
+
+**Panel software.** With a session, `GET /firmware` gives `{updates:[{board,version,size,sha256,signature}]}` and `GET /firmware/<sha256>/<n>` gives piece n (64 KB, the last one shorter). The signature is Ed25519 by the release key over `DINODIA-PANEL-UPDATE-1`, board, version, size and sha256, each followed by a newline, so a Hub cannot make up an update. The panel takes only its own board and a higher version. A Hub without this answers 404.
 
 ## Routes
 

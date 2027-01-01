@@ -46,6 +46,10 @@ static home_t *begin(bool *setup) {
     if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) { ESP_ERROR_CHECK(nvs_flash_erase()); e = nvs_flash_init(); }
     ESP_ERROR_CHECK(e);
     port_start();
+    update_trial();
+#if CONFIG_PANEL_BREAK == 1
+    abort();
+#endif
     cJSON_InitHooks(&(cJSON_Hooks){ .malloc_fn = big, .free_fn = free });
     setenv("TZ", "GMT0BST,M3.5.0/1,M10.5.0", 1); tzset();
     home.name = "Home"; home.version = esp_app_get_description()->version; home.update = NONE; home.link = LINK_JOINING; home.plan = PLAN_LOADING;
@@ -58,6 +62,7 @@ static home_t *begin(bool *setup) {
 }
 static bool arrived(home_t *h, int ms) {
     static int without;                                 /* how long Wi-Fi has been away */
+    link_quiet(lv_display_get_inactive_time(NULL) > CONFIG_PANEL_QUIET_SECONDS * 1000);
     bool changed = link_poll(h);
     if (wifi_on()) {
         without = 0;

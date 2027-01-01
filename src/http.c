@@ -21,10 +21,11 @@ static bool read_size(const char *t, int base, size_t limit, size_t *out) {
     *out = (size_t)v;
     return true;
 }
-int port_request(port_conn_t *c, const char *method, const char *path, const char *bearer, const char *body, size_t limit, char **reply) {
+static int ask(port_conn_t *c, const char *method, const char *path, const char *bearer, const char *body, size_t limit, char **reply, size_t *got) {
     char head[1024], line[1024];
     size_t n = 0, total = 0, length = body ? strlen(body) : 0;
-    int status, used = snprintf(head, sizeof head, "%s %s HTTP/1.1\r\nHost: %s\r\nX-Dinodia-Panel-Contract: 1\r\n%s%s%s", method, path, port_host(c),
+    int status, used = snprintf(head, sizeof head, "%s %s HTTP/1.1\r\nHost: %s\r\nX-Dinodia-Panel-Contract: 1\r\n%s%s%s%s%s%s", method, path, port_host(c),
+                                *port_version() ? "X-Dinodia-Panel-Version: " : "", port_version(), *port_version() ? "\r\n" : "",
                                 bearer ? "Authorization: Bearer " : "", bearer ? bearer : "", bearer ? "\r\n" : "");
     if (body) used += snprintf(head + used, sizeof head - (size_t)used, "Content-Type: application/json\r\nContent-Length: %zu\r\n", length);
     *reply = NULL;
@@ -46,7 +47,7 @@ int port_request(port_conn_t *c, const char *method, const char *path, const cha
     char *out = calloc(1, limit + 1);
     if (!out) return -1;
     bool ok;
-    if (sized) ok = port_read(c, out, total);
+    if (sized) { ok = port_read(c, out, total); n = total; }
     else for (;;) {
         ok = read_line(c, line, sizeof line) && read_size(line, 16, limit - n, &total);
         if (!ok) break;
@@ -56,6 +57,17 @@ int port_request(port_conn_t *c, const char *method, const char *path, const cha
         n += total;
     }
     if (!ok) { free(out); return -1; }
-    *reply = out;
+    *reply = out; *got = n;
     return status;
+}
+int port_request(port_conn_t *c, const char *method, const char *path, const char *bearer, const char *body, size_t limit, char **reply) {
+    size_t got;
+    return ask(c, method, path, bearer, body, limit, reply, &got);
+}
+bool port_fetch(port_conn_t *c, const char *path, const char *bearer, void *out, size_t n) {
+    char *reply; size_t got = 0;
+    bool ok = ask(c, "GET", path, bearer, NULL, n, &reply, &got) == 200 && got == n;
+    if (ok) memcpy(out, reply, n);
+    free(reply);
+    return ok;
 }

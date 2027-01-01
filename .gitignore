@@ -7,3 +7,5 @@ board/build/
 board/managed_components/
 board/sdkconfig
 board/sdkconfig.old
+board/sdkconfig.update
+releases/*.bin

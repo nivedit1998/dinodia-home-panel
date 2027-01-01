@@ -32,4 +32,14 @@ This removes the panel's Wi-Fi and pairing. Remove the panel on the Hub page too
 - The Wi-Fi password and the panel's key are in ordinary flash, not encrypted. Encrypting them burns a one-time setting into the chip: owner's decision.
 - The Wi-Fi chip (ESP32-C6) has older factory software that does not report its version. Finding networks works with it.
 - 16-bit colour: 24-bit was too slow, so large surfaces are plain instead of softly shaded.
-- No updates over the air yet; updates need the USB cable.
+
+## Updates over Wi-Fi
+
+The Hub carries the signed panel software inside its own release. The panel asks after each sign-in (every 9 minutes or so), downloads in the background, checks size, SHA-256 and the release key's signature, waits until nobody has touched it for 2 minutes, writes the spare slot, and restarts. A new version is on trial until it has shown the home from the Hub; a crash, or 10 minutes without that, brings the old one back. Each version gets three tries. Wi-Fi and pairing are kept.
+
+**To make one**
+1. Raise `version.txt`, commit, `./build.sh`.
+2. `tools/release.sh` keeps the file as `../releases/<sha256>.bin` (not in git) and prints the owner's signing command (YubiKey).
+3. That writes `Hub OS/Dev/panel-firmware/panel.json`. Commit it and make a Hub release as usual; the clean build adds the file.
+
+**To test on the board:** `tools/build_versions.sh`, flash 0.9.0, `python tools/try_update.py PORT` (about 6 minutes). Afterwards put the normal build back with the cable. Its key is a throwaway in `toolkit/update-test`.

@@ -1,3 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+if(DEFINED ENV{PANEL_VERSION})
+  set(PROJECT_VER $ENV{PANEL_VERSION})
+else()
+  file(STRINGS version.txt PROJECT_VER LIMIT_COUNT 1)
+endif()
 project(dinodia_home_panel)
