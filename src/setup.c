@@ -10,6 +10,7 @@ static lv_obj_t *root, *view, *entry, *join, *rows;
 static lv_timer_t *timer;               /* the one step waiting to happen */
 static bool scanned, wrong, short_way;
 static lv_obj_t *qr, *hint;
+static uint32_t joining;
 static int shown;                       /* which QR is on screen */
 static char network[33];
 static bool moving;                     /* ignore taps while pages change */
@@ -30,6 +31,13 @@ static lv_obj_t *note(const char *s, int y) {
     return t;
 }
 static void go(lv_event_t *e) { if (!moving) show((step_t)(intptr_t)lv_event_get_user_data(e), false); }
+/* decided at the tap: a remembered network needs a few seconds after switching on */
+static void set_up(lv_event_t *e) {
+    (void)e;
+    wifi_state_t s = wifi_state();
+    *network = 0;
+    if (!moving) show(!panel_has_wifi() || s == WIFI_ON ? FINDING : s == WIFI_TRYING ? JOINING : WIFI, false);
+}
 static void go_back(lv_event_t *e) { if (!moving) show((step_t)(intptr_t)lv_event_get_user_data(e), true); }
 static void timed(lv_timer_t *t) {
     step_t next = (step_t)(intptr_t)lv_timer_get_user_data(t);
@@ -168,9 +176,10 @@ static void joined(lv_timer_t *t) {
     (void)t;
     if (moving) return;
     wifi_state_t s = wifi_state();
-    if (s == WIFI_ON) { home->wifi = network; show(short_way ? DONE : FINDING, false); }
+    if (s == WIFI_ON) { if (*network) home->wifi = network; show(short_way ? DONE : FINDING, false); }
     else if (s == WIFI_WRONG) { wrong = true; show(PASSWORD, true); }
     else if (s != WIFI_TRYING) show(NOT_JOINED, false);
+    else if (!*network && lv_tick_elaps(joining) > 20000) show(WIFI, false);      /* the remembered one is not here */
 }
 static void wifi_page(void) {
     title("Choose Wi-Fi", 70);
@@ -252,14 +261,14 @@ static void show(step_t step, bool back) {
             w_fade_in(brand_words(view, 284), 600, 900);
             lv_obj_t *n = note("Welcome home", 344);
             lv_obj_t *b = brand_button(view, "Set up", (PANEL_W - 220) / 2, 430, 220, 60);
-            w_tap(b, go, (void *)(intptr_t)(panel_has_wifi() && wifi_state() != WIFI_ON ? WIFI : FINDING));
+            w_tap(b, set_up, NULL);
             w_fade_in(n, 600, 1300);
             w_fade_in(b, 500, 1600);
             return;
         }
         case WIFI: wifi_page(); break;
         case PASSWORD: password_page(); break;
-        case JOINING: busy_page("Joining Wi-Fi"); timer = lv_timer_create(joined, 100, NULL); break;
+        case JOINING: joining = lv_tick_get(); busy_page("Joining Wi-Fi"); timer = lv_timer_create(joined, 100, NULL); break;
         case NOT_JOINED: scanned = false; problem_page("Couldn't join", "The Wi-Fi didn't answer", "Try again", WIFI, false); break;
         case FINDING:
             busy_page("Finding your Hub");
