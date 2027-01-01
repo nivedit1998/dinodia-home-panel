@@ -11,7 +11,7 @@ const folder = () => { const d = path.join(work, String(++n)); fs.mkdirSync(d); 
 
 async function startHub(port = 0, more = {}) {      // more.wrap: put a stand-in for later steps in front of Codex's Hub
   const directory = folder(), tls = testCertificate(directory), fixture = makeFixture(), seen = [];
-  const server = createDisposableHub({ directory, ...tls, jobCode: 'job', fixture });
+  const server = createDisposableHub({ directory, ...tls, jobCode: 'job', fixture, ...(more.now && { now: more.now }) });
   server.prependListener('request', (req, res) => { seen.push(req.method + ' ' + req.url); more.request?.(req, res); });
   more.wrap?.(server);
   server.listen(port, '127.0.0.1'); await once(server, 'listening');

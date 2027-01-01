@@ -2,7 +2,7 @@
 
 A 7-inch wall panel for a Dinodia home. It shows the floor plan; tap a room to control its lights and heating. It talks only to the home's own Dinodia Hub, so it keeps working without internet.
 
-**Status: Mac simulator.** It runs the iOS app's sample home, and can pair with a disposable test Hub on the same Mac. Live updates and light and radiator control are built and tested against a stand-in; the test Hub itself is view only until it gains those routes. It has not been used with a real Hub or run on the board.
+**Status: Mac simulator.** It runs the iOS app's sample home, and can pair with a disposable test Hub on the same Mac. It then updates live and controls that Hub's light and radiator. It has not been used with a real Hub or run on the board.
 
 ![Floor plan](docs/floor-plan.png)
 ![Room controls](docs/room-controls.png)
@@ -37,7 +37,7 @@ In setup: password `wrongpass` is refused, "Neighbour" has no Hub, and on "Home 
 
     ./try-test-hub.sh   # needs ../Hub OS/Dev; closing the window wipes the test Hub
 
-Set the panel up as far as its QR. Open the printed installer page, enter the printed job code, choose a screenshot of the QR, name the panel and pick its rooms. The browser warns about the test certificate. While the test Hub has no live updates the panel re-reads the snapshot every 5 seconds. Wi-Fi and the two-room plan are stand-ins, and pairing is forgotten when the window closes. After five minutes the QR replaces itself.
+Set the panel up as far as its QR. Open the printed installer page, enter the printed job code, choose a screenshot of the QR, name the panel and pick its rooms. The browser warns about the test certificate. Choose Hallway for a light and a radiator you can control; the Study light is view only. To change things from the Hub's side, see `docs/home-panel-step-2.md` in Hub OS/Dev. Wi-Fi and the two-room plan are stand-ins, and pairing is forgotten when the window closes. After five minutes the QR replaces itself.
 
 ## Screens
 
@@ -47,7 +47,8 @@ Setup (welcome, looking for networks, password, joining, finding the Hub, QR, co
 
     ctest --test-dir build
     node tests/joint.cjs                # the panel and the test Hub together, over TLS
-    node tests/control.cjs              # live updates and control, with a stand-in for the Hub's side (tests/standin.cjs)
+    node tests/live.cjs                 # live updates and control, against the test Hub
+    node tests/control.cjs              # the same with a stand-in (tests/standin.cjs), for gaps and a silent Hub
     ./build/panel_sim --script --wait 1000 --tap 200,330 --wait 600 --shot /tmp/room.bmp --stats
 
 `scripts/stress.py` runs random taps; point it at a build made with `-fsanitize=address,undefined`.

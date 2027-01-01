@@ -443,7 +443,7 @@ static void removed_here(void) {
     pthread_mutex_unlock(&lock);
 }
 /* Sign in if needed, hand over a snapshot and open the feed that continues from it. */
-typedef enum { OPEN, FAILED, SESSION_OVER, AGAIN, NO_FEED } visit_t;
+typedef enum { OPEN, FAILED, SESSION_OVER, AGAIN } visit_t;
 static visit_t visit(port_conn_t **feed) {
     char *reply = NULL, path[ID_SIZE * 3 + 100];
     port_conn_t *c = pinned(&trust);
@@ -472,7 +472,7 @@ static visit_t visit(port_conn_t **feed) {
     status = events_open(c, path, session);
     if (status == 101) { *feed = c; return OPEN; }
     port_close(c);
-    return status == 401 ? SESSION_OVER : status == 409 ? AGAIN : status == 404 ? NO_FEED : FAILED;
+    return status == 401 ? SESSION_OVER : status == 409 ? AGAIN : FAILED;
 }
 /* Stay on the feed until it ends or a new snapshot is needed. */
 static visit_t follow(port_conn_t *feed) {
@@ -518,11 +518,6 @@ static void *worker(void *unused) {
             say_link(LINK_LIVE);
             v = follow(feed);
             port_close(feed);
-        } else if (v == NO_FEED) {                      /* a test Hub from step 2: view only, read again now and then */
-            good_at = now_ms(); renewed = false;
-            say_link(LINK_LIVE);
-            rest(AGAIN_MS);
-            continue;
         }
         if (v == SESSION_OVER) { port_wipe(session, sizeof session); if (!renewed) { renewed = true; continue; } v = FAILED; }
         if (v == AGAIN) { if (now_ms() - started < 1000) rest(1000); continue; }

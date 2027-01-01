@@ -1,0 +1,67 @@
+// Live updates and control: the real panel program, touched on its screen, against the real step 3 routes of the disposable test Hub.
+//   node tests/live.cjs ["../Hub OS/Dev"] [folder for pictures]
+// What that Hub never does (gaps, silence) is in control.cjs, with the stand-in.
+const { assert, fs, path, wait, startHub, startPanel, enrol, runAll } = require('./rig.cjs'), keep = process.argv[3];
+const HALL = ['--tap', '295,200', '--wait', '900'], LIGHT = ['--tap', '737,372'], PLUS = ['--tap', '954,261'];
+const see = (t) => ['--see', t], settle = ['--wait', '4500'];
+const light = 'device:hall-h1', radiator = 'device:kitchen-radiator';
+async function start(more, ...then) {
+  const hub = await startHub(0, more), panel = startPanel(hub.port, ...then);
+  panel.ended.catch(() => {});
+  await enrol(hub, panel);
+  const count = (start) => hub.seen.filter((r) => r.startsWith(start.replace(' ', ' /api/dinodia/panel/v1'))).length;
+  return { hub, panel, set: (action, body) => hub.post('fixture', { action, ...body }), reads: () => count('GET /snapshot'), sent: () => count('POST /commands'), asked: () => count('GET /commands/'), signedIn: () => count('POST /session'),
+    end: async () => { await panel.ended; await hub.stop(); } };
+}
+
+runAll({
+  async 'changes arrive live; a light and a radiator are controlled'() {
+    const { hub, panel, set, reads, sent, end } = await start({}, ...see('Hall light on 35%;'), ...see('Radiator 21.0 now 19.5;'), ...settle, ...HALL, ...see('Hall light on 80%;'), ...see('Radiator 21.0 now 20.1;'),
+      ...PLUS, ...see('Radiator 21.5 now 20.1 waiting;'), ...see('Radiator 21.5 now 20.1;'), ...LIGHT, ...see('Hall light off waiting;'), ...see('Hall light off;'), '--wait', '600', '--shot', 'SHOT',
+      ...see('Hall light offline;'), ...see('Hall light off;'), '--wait', '300');
+    await panel.see('Radiator 21.0 now 19.5;'); await wait(300); const read = reads();
+    await set('report', { deviceId: light, controlId: 'control:brightness', value: 80 }); await panel.see('Hall light on 80%;');
+    await set('report', { deviceId: radiator, controlId: 'control:room', value: 20.1 });
+    await panel.see('Hall light off;');
+    for (let i = 0; i < 100 && !fs.existsSync(panel.shot); i++) await wait(50);
+    await set('online', { deviceId: light, online: false }); await panel.see('Hall light offline;');
+    await set('online', { deviceId: light, online: true });
+    await end();
+    assert.equal(sent(), 2); assert.equal(reads(), read, 'changes arrive without reading everything again');
+    if (keep) fs.copyFileSync(panel.shot, path.join(keep, 'live.bmp'));
+  },
+  async 'refusals, silence and lost answers show, and nothing is sent twice'() {
+    const { panel, set, sent, asked, end } = await start({}, ...see('Hall light on 35%;'), ...settle, ...HALL,
+      '--see', 'Hall light on 36%;', ...LIGHT, ...see('Hall light on 36% failed;'), ...see('Hall light on 36%;'),
+      '--see', 'Hall light on 37%;', ...LIGHT, ...see('Hall light on 37% failed;'), ...see('Hall light on 37%;'),
+      '--see', 'Hall light on 38%;', ...LIGHT, ...see('Hall light off'), ...see('live'), ...see('Hall light off;'), '--wait', '1500',
+      ...LIGHT, ...see('Hall light off failed;'), ...see('live'), ...see('Hall light off;'), '--wait', '300');
+    const next = async (mode, value) => { await set('mode', { mode }); await set('report', { deviceId: light, controlId: 'control:brightness', value }); };
+    await panel.see('Hall light on 35%;'); await wait(5600);
+    await next('refuse', 36); await panel.see('Hall light on 36% failed;'); await panel.see('Hall light on 36%;');
+    await next('no-report', 37); await panel.see('Hall light on 37% failed;'); await panel.see('Hall light on 37%;');
+    assert.equal(sent(), 2); assert.equal(asked(), 0);
+    await next('lost-after', 38); await panel.see('Hall light off;');
+    assert.equal(sent(), 3); assert.equal(asked(), 1);
+    await set('mode', { mode: 'lost-before' }); await panel.see('Hall light off failed;');
+    await end();
+    assert.equal(sent(), 4); assert.equal(asked(), 2);
+  },
+  async 'new names, another room, an ended session and removal'() {
+    let later = 0;
+    const { hub, panel, set, signedIn, end } = await start({ now: () => Date.now() + later }, ...see('Hall light on 35%;'), ...settle, ...HALL, ...see('Big light on 35%;'), ...see('Big light on 60%;'),
+      ...LIGHT, ...see('Big light off;'), ...see('Study light On;'), '--wait', '900', '--shot', 'SHOT', ...see('removed'));
+    await panel.see('Hall light on 35%;'); await wait(5600);
+    await set('rename', { deviceId: light, name: 'Big light' }); await panel.see('Big light on 35%;');
+    const before = signedIn(); later = 11 * 60000;                   // the Hub's clock passes the session's ten minutes
+    for (let i = 0; i < 200 && signedIn() === before; i++) await wait(50);
+    assert(signedIn() > before, 'signed in again'); later = 0; await wait(1500);
+    await set('report', { deviceId: light, controlId: 'control:brightness', value: 60 }); await panel.see('Big light off;');
+    const { panels: [{ panelId }] } = await hub.post('panels', {});
+    await set('rooms', { panelId, areaIds: ['area:study'] }); await panel.see('Study light On;');
+    for (let i = 0; i < 100 && !fs.existsSync(panel.shot); i++) await wait(50);
+    await hub.post('remove', { panelId });
+    await end();
+    if (keep) fs.copyFileSync(panel.shot, path.join(keep, 'live-room-gone.bmp'));
+  },
+});
