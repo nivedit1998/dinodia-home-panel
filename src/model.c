@@ -22,11 +22,11 @@ const heat_t *room_heat(const room_t *room) {
     return room->heat_count ? &room->heat[0] : 0;
 }
 bool heat_calling(const heat_t *h) {
-    if (h->offline) return false;
+    if (h->offline || h->off) return false;
     if (h->demand != NONE && !h->pending) return h->demand;
     return h->has_temp && h->has_target && h->target > h->temp + 0.2f;
 }
-bool heat_stale(const home_t *home, const heat_t *h) { return !home->hub_connected || h->offline || !h->fresh; }
+bool heat_stale(const home_t *home, const heat_t *h) { return !home->hub_connected || h->offline || (!h->fresh && h->reading_age); }   /* some makes never say when */
 bool heat_locked(const heat_t *h) { return h->automatic; }
 static bool any_calling(const room_t *room, heat_kind_t kind) {
     for (int i = 0; i < room->heat_count; i++) if (room->heat[i].kind == kind && heat_calling(&room->heat[i])) return true;
@@ -105,6 +105,11 @@ static void add_heat(home_t *home, room_t *room, int source) {
         .demand = demand->known ? demand->value != 0 : NONE };
     h->automatic = d->automatic || (home->boiler_automatic && h->kind == HEAT_BOILER);
     h->adjustable = target->writable && !h->automatic;
+    const control_t *mode = &d->control[ROLE_MODE];
+    int now = mode->known || mode->waiting ? (int)control_value(mode) : NONE;
+    h->has_modes = mode->writable && !h->automatic;
+    h->off = !h->automatic && now >= 0 && now < mode->option_count && !strcmp(mode->option[now].value, "off");
+    h->pending |= mode->waiting; h->failed |= mode->failed_ms > 0;
     h->reading_age = age_of(&home->store, ambient);
 }
 void control_text(const control_t *c, char *out, size_t n) {
@@ -213,9 +218,11 @@ void home_arrange(home_t *home) {
                 layout = mix_in(layout, d->id);
                 for (int k = 0; k < SLOTS; k++) layout = (layout ^ (uint32_t)(c[k].present * 2 + c[k].writable)) * 16777619u;
                 layout = mix_in(layout, d->label);
+                layout = (layout ^ (uint32_t)(d->automatic + 2 * s->boiler_automatic)) * 16777619u;
             }
         }
     home->layout = layout;
+    home_furnish(home);
 }
 
 bool home_snapshot(home_t *home, const char *json) {
@@ -290,6 +297,11 @@ bool set_target(home_t *home, room_t *room, int i, float target) {
     heat_t *h = &room->heat[i];
     if (h->offline || !h->adjustable || target < h->min || target > h->max) return false;
     return send(home, h->source, ROLE_TARGET, target);
+}
+bool set_mode(home_t *home, room_t *room, int i, int option) {
+    if (!home->hub_connected || !room->shown || i < 0 || i >= room->heat_count) return false;
+    heat_t *h = &room->heat[i];
+    return !h->offline && h->has_modes && send(home, h->source, ROLE_MODE, option);
 }
 bool set_control(home_t *home, room_t *room, int i, int slot, double value) {
     device_t *d = allowed(home, room, i);

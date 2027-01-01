@@ -1,5 +1,5 @@
 /* What the screens show: the stored Hub data arranged by floor and room. No LVGL here.
- * First version: lights, radiators and boilers; anything else the Hub sends is skipped. */
+ * Every kind of device the tenant app shows has a tile; heating has its own card. */
 #ifndef MODEL_H
 #define MODEL_H
 #include <stdbool.h>
@@ -9,8 +9,8 @@
 
 #define LEVEL_MIN 1
 #define NONE (-1)              /* device has no such control */
-#define MAX_TILES 8
-#define MAX_HEAT 3
+#define MAX_TILES 16
+#define MAX_HEAT 6
 
 #define MAX_FLOORS 8
 #define PLAN_W 968                  /* the space a floor is drawn in */
@@ -50,6 +50,7 @@ typedef struct {
     int reading_age;           /* minutes */
     bool automatic;            /* the Hub sets it from radiator demand */
     bool adjustable;           /* this panel may set the target */
+    bool has_modes, off;       /* the panel may switch it off, heat or auto; and it is off now */
     int demand;                /* reported by the device: 1 heating, 0 idle; NONE if it does not say */
     bool offline, pending, failed;
     int source;
@@ -116,6 +117,7 @@ void home_result(home_t *home, const char *json);
 bool home_names(home_t *home, const char *json);
 bool home_tick(home_t *home, int ms);
 bool home_plan(home_t *home, const char *json);              /* GET /floorplan; NULL if it could not be read */
+void home_furnish(home_t *home);                            /* drawn from the rooms' names */
 void home_plan_forget(home_t *home);
 void home_arrange(home_t *home);                             /* fill the rooms from the store */
 void home_forget(home_t *home);                              /* back to an empty panel */
@@ -134,6 +136,7 @@ bool set_power(home_t *home, room_t *room, int device, bool on);
 bool set_level(home_t *home, room_t *room, int device, int level);
 bool set_warmth(home_t *home, room_t *room, int device, int warmth);
 bool set_target(home_t *home, room_t *room, int heat, float target);
+bool set_mode(home_t *home, room_t *room, int heat, int option);
 /* any other control, by its slot in the stored device; an option takes its index */
 bool set_control(home_t *home, room_t *room, int device, int slot, double value);
 const stored_device_t *device_data(const home_t *home, const device_t *device);

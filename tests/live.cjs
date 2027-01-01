@@ -2,8 +2,9 @@
 //   node tests/live.cjs ["../Hub OS/Dev"] [folder for pictures]
 // What that Hub never does (gaps, silence) is in control.cjs, with the stand-in.
 const { assert, fs, path, wait, startHub, startPanel, enrol, runAll } = require('./rig.cjs'), keep = process.argv[3];
-const HALL = ['--tap', '512,300', '--wait', '900'], LIGHT = ['--tap', '686,454'];
-const PLUS = ['--tap', '957,159'], BOILER_PLUS = ['--tap', '957,271'], SPARE_PLUS = ['--tap', '957,383'];   // a tile each: Radiator, Boiler, Spare boiler, then the light
+const HALL = ['--tap', '512,300', '--wait', '900'], LIGHT = ['--tap', '957,161'];
+const PLUS = ['--tap', '918,333'], BOILER_PLUS = ['--tap', '918,511'], BOILER = ['--tap', '918,451'], DIAL_PLUS = ['--tap', '969,312'];   // the light, then Radiator, Boiler, Spare boiler
+const SPARE_PLUS = ['--drag', '760,560,760,280', '--wait', '1500', '--tap', '918,540'];       // the last one is reached by scrolling
 const see = (t) => ['--see', t], settle = ['--wait', '4500'];
 const light = 'device:hall-h1', radiator = 'device:kitchen-radiator';
 async function start(more, ...then) {
@@ -81,8 +82,8 @@ runAll({
   },
   async 'a boiler by hand, then automatic: it follows the radiator and only it is locked'() {
     const { panel, set, sent, end } = await start({}, ...see(' Boiler 12.0 now 20.0;'), ...settle, ...HALL, ...BOILER_PLUS, ...see(' Boiler 12.5 now 20.0 waiting;'), ...see(' Boiler 12.5 now 20.0;'),
-      ...see(' Boiler 30.0 now 20.0 automatic;'), '--wait', '900', '--shot', 'AUTO', ...BOILER_PLUS, '--wait', '300', ...see(' Boiler 10.0 now 20.0 automatic;'), '--wait', '900', ...BOILER_PLUS, '--wait', '300',
-      '--tap', '672,50', '--wait', '900', ...SPARE_PLUS, ...see('Spare boiler 12.5 now 20.0;'), ...see(' Boiler 10.0 now 20.0;'), ...BOILER_PLUS, ...see(' Boiler 10.5 now 20.0;'), '--wait', '300');
+      ...see(' Boiler 30.0 now 20.0 automatic;'), '--wait', '900', '--shot', 'AUTO', ...BOILER, '--wait', '900', ...see(' Boiler 10.0 now 20.0 automatic;'), '--wait', '900', ...DIAL_PLUS, '--wait', '300',
+      '--tap', '686,97', '--wait', '900', ...SPARE_PLUS, ...see('Spare boiler 12.5 now 20.0;'), ...see(' Boiler 10.0 now 20.0;'), '--wait', '900', ...BOILER_PLUS, ...see(' Boiler 10.5 now 20.0;'), '--wait', '300');
     await panel.see(' Boiler 12.5 now 20.0;'); assert.equal(sent(), 1);
     await set('automatic', { enabled: true }); await panel.see(' Boiler 30.0 now 20.0 automatic;');
     for (let i = 0; i < 100 && !fs.existsSync(panel.auto); i++) await wait(50);

@@ -2,7 +2,7 @@
 
 A 7-inch wall panel for a Dinodia home. It shows the floor plan; tap a room to control its lights and heating. It talks only to the home's own Dinodia Hub, so it keeps working without internet.
 
-**Status: Mac simulator.** It runs the iOS app's sample home, and can pair with a disposable test Hub on the same Mac. It then updates live and controls that Hub's light, radiator and boilers. It can also find Hubs by mDNS and remember the one it paired with (`--network`, kept in the Mac's Keychain), tested only against Hubs on the same Mac. It has not been used with a real Hub or run on the board.
+**Status: Mac simulator.** It runs the iOS app's sample home, and can pair with a disposable test Hub on the same Mac. It then updates live and controls that Hub's light, radiator and boilers. It can also find Hubs by mDNS and remember the one it paired with (`--network`, kept in the Mac's Keychain), tested only against Hubs on the same Mac. It has controlled a radiator through a real Hub. It has not been run on the board.
 
 ![Floor plan](docs/floor-plan.png)
 ![Room controls](docs/room-controls.png)
@@ -43,7 +43,7 @@ Set the panel up as far as its QR. Open the printed installer page, enter the pr
 
     ./try-hub-server.sh # the Hub software itself, with a made-up home, on this Mac only
 
-The panel finds it by itself and remembers it: close the panel, open it again from the same Terminal, and it connects. One room, view only. Its light says Unknown, because no real device has reported. Stopping wipes both.
+The panel finds it by itself and remembers it: close the panel, open it again from the same Terminal, and it connects. Add `--everyday` to the Hub's command for lights, a blind, a lock, a heater with modes and a Matter boiler, described by the Hub's own code for real devices. Stopping wipes both.
 
 ## Screens
 
@@ -106,11 +106,11 @@ The proposed messages between the panel and Hub OS are in `contract/`.
 
 ## Devices
 
-Every device the Hub sends is shown, with the tenant app's picture for it: lights, radiators, boilers, plugs and switches, fans, blinds, speakers, sensors, locks and anything else. Radiators and boilers with a target get the heating dial; others get a tile, and an arrow opens each control (switch, slider, choices, button or reading). Locks are shown but never unlocked from the panel. Free-text controls are left to the phone. Limits per room: 8 tiles and 3 heaters; per device, 4 controls beyond the standard ones.
+Every device the Hub sends is shown, with the tenant app's picture for it: lights, radiators, boilers, plugs and switches, fans, blinds, speakers, sensors, locks and anything else. Radiators and boilers with a target get the heating dial; others get a tile: its switch works from the tile, and an arrow opens each control (switch, slider, choices, button or reading). Locks are shown but never unlocked from the panel. Free-text controls are left to the phone. Limits per room: 16 tiles and 6 heaters; per device, 4 controls beyond the standard ones.
 
-As in the tenant app, every device has its own tile. A radiator or boiler tile shows its reading and target with − and +; tapping it opens its own dial. There are no tabs.
+As in the tenant app, every device has its own tile. Lights come first, then heating, then the rest. A radiator or boiler tile shows its reading and target with − and +; tapping it opens its own dial, and off, auto or heat where the device has them. A device's technical readings and settings are left to the app. There are no tabs.
 
-With a Hub, the floor plan is the Home's saved one: its rooms, drawn with walls, one page for each floor. Saved plans hold no doors, windows or furniture; only the sample home has those. Rooms without a saved place are on a page called "Other rooms".
+With a Hub, the floor plan is the Home's saved one: its rooms, drawn with walls, one page for each floor. Furniture is drawn from each room's name, for decoration only (`src/floors.c`). Saved plans hold no doors or windows, so none are drawn; only the sample home has those. Rooms without a saved place are on a page called "Other rooms".
 
 Under automatic boiler control the Hub sets the boiler from radiator demand and undoes manual changes, so the panel locks that boiler (any control marked `automatic_heating`) and shows On or Off. Any other boiler stays adjustable. Run `await post('fixture', { action: 'automatic', enabled: true })` in the installer page's console to see it with the test Hub.
 

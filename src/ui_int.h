@@ -3,19 +3,23 @@
 #include "lvgl.h"
 #include "ui.h"
 
-/* Black background: fades mix towards black, which needs no blending. */
-#define C_BG      0x000000
-#define C_CARD    0x1C1C1E
-#define C_RAISED  0x2C2C2E
-#define C_KEY     0x3A3A3C
-#define C_LINE    0x48484A
+/* Deep navy, the design's own. One flat colour: fades mix towards it, which needs no blending. */
+#define C_BG      0x0B0F17
+#define C_CARD    0x171C26
+#define C_RAISED  0x1F2530
+#define C_KEY     0x333A48
+#define C_LINE    0x2B323F
 #define C_TEXT    0xFFFFFF
-#define C_MUTED   0x98989D
-#define C_BLUE    0x6C95FF      /* the middle of the Dinodia gradient */
+#define C_MUTED   0x9CA3B1
+#define C_BLUE    0x3B8BFF
 #define C_ORANGE  0xFF9F0A
-#define C_YELLOW  0xFFD60A
+#define C_YELLOW  0xFFD84A
 #define C_RED     0xFF453A
 #define C_GREEN   0x30D158
+
+#define HEAD_H   60             /* the header; always in view */
+#define SHEET_W  372            /* the room's controls, on the right */
+#define BESIDE_W (PANEL_W - SHEET_W)
 
 #define MS_FAST 160
 #define MS_MOVE 280
@@ -60,6 +64,7 @@ LV_FONT_DECLARE(icons_22) LV_FONT_DECLARE(icons_30) LV_FONT_DECLARE(icons_64)
 /* widgets.c */
 uint32_t mix(uint32_t from, uint32_t to, int percent);
 lv_obj_t *w_box(lv_obj_t *parent, int x, int y, int w, int h, uint32_t color, int radius);
+lv_obj_t *w_card(lv_obj_t *parent, int x, int y, int w, int h);      /* glass: a soft gradient with a fine edge */
 lv_obj_t *w_text(lv_obj_t *parent, const char *s, const lv_font_t *font, uint32_t color);
 lv_obj_t *w_button(lv_obj_t *parent, const char *s, const lv_font_t *font, int x, int y, int w, int h, uint32_t color);
 void w_tap(lv_obj_t *o, lv_event_cb_t cb, void *data);

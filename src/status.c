@@ -89,7 +89,7 @@ static void uncovered(lv_anim_t *a) {
 /* ---- the small message at the top, for a link lost while the home is on screen ---- */
 static void pill_place(void) {
     lv_obj_update_layout(pill);
-    int to = ((beside ? 624 : PANEL_W) - lv_obj_get_width(pill)) / 2;
+    int to = ((beside ? BESIDE_W : PANEL_W) - lv_obj_get_width(pill)) / 2;
     if (pill_down && lv_obj_get_y(pill) > 0) w_anim(pill, ax_x, lv_obj_get_x(pill), to, MS_MOVE, 0, NULL);
     else { lv_anim_delete(pill, ax_x); lv_obj_set_x(pill, to); }
 }
@@ -97,7 +97,7 @@ static void pill_move(bool down) {
     if (down == pill_down) return;
     if (down) pill_place();
     pill_down = down;
-    w_anim(pill, ax_y, lv_obj_get_y(pill), down ? 12 : -60, MS_MOVE, 0, NULL);
+    w_anim(pill, ax_y, lv_obj_get_y(pill), down ? HEAD_H + 10 : -60, MS_MOVE, 0, NULL);
 }
 static void pill_sync(bool covered) {
     if (covered) { pill_move(false); told = home->link; lost = false; return; }

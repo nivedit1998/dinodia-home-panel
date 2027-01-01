@@ -1,6 +1,6 @@
 # Panel and Hub messages, version 1
 
-**Draft 5, agreed by Codex on 31 December 2026. Built so far, against a disposable test Hub only: pairing, sign-in, snapshot, events, and light and radiator commands.** Examples are in `examples/`; all are made up. `node contract/check.cjs "../Hub OS/Dev"` checks them with the Hub's own validators and the panel's strict schema (`contract/schema.cjs`), including messages that must be refused.
+**Draft 5, agreed by Codex on 31 December 2026. Built so far, against a disposable test Hub only: pairing, sign-in, snapshot, events, and commands for the everyday controls the tenant app has: power, brightness, colour temperature, target, mode, position and volume.** Examples are in `examples/`; all are made up. `node contract/check.cjs "../Hub OS/Dev"` checks them with the Hub's own validators and the panel's strict schema (`contract/schema.cjs`), including messages that must be refused.
 
 ## Principles
 

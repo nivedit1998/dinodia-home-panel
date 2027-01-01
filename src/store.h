@@ -15,7 +15,7 @@
 
 /* Controls with a place of their own, found by semanticRole, never by brand or model.
  * Every other control a device has goes in one of the extra slots after them. */
-typedef enum { ROLE_POWER, ROLE_BRIGHTNESS, ROLE_COLOR, ROLE_TARGET, ROLE_AMBIENT, ROLE_DEMAND, ROLE_POSITION, ROLE_VOLUME, ROLE_NAMED } role_t;
+typedef enum { ROLE_POWER, ROLE_BRIGHTNESS, ROLE_COLOR, ROLE_TARGET, ROLE_AMBIENT, ROLE_DEMAND, ROLE_POSITION, ROLE_VOLUME, ROLE_MODE, ROLE_NAMED } role_t;
 #define MAX_EXTRA 4
 #define SLOTS (ROLE_NAMED + MAX_EXTRA)
 #define MAX_OPTIONS 6

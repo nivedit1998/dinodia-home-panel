@@ -223,7 +223,7 @@ int main(int argc, char **argv) {
     assert(!c.device[2].control[ROLE_TARGET].writable && c.device[2].control[ROLE_TARGET].known);      /* automatic boiler */
     assert(c.device[2].automatic && !c.device[1].automatic);
     stored_device_t *later = &c.device[4];
-    assert(later->control[ROLE_POWER].writable && later->control[ROLE_NAMED].present && !later->control[ROLE_NAMED].writable);
+    assert(later->control[ROLE_POWER].writable && !later->control[ROLE_NAMED].present);      /* a technical reading is left to the app */
     assert(store_event(&c, example("event-command-applied")) && store_event(&c, example("event-state")) && !c.needs_snapshot);
     assert(c.device[1].control[ROLE_TARGET].value == 21.5);
     assert(!strcmp(c.device[0].name, "Hall light") && !strcmp(c.device[4].name, "New kind of device"));

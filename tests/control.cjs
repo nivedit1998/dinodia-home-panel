@@ -1,8 +1,8 @@
 // Live updates and control: the real panel program, touched on its screen, against the stand-in for the Hub's step 3 routes.
 //   node tests/control.cjs ["../Hub OS/Dev"] [folder for pictures]
 const { assert, fs, path, wait, startHub, startPanel, enrol, runAll } = require('./rig.cjs'), standIn = require('./standin.cjs'), keep = process.argv[3];
-const HALL = ['--tap', '295,200', '--wait', '900'], STUDY = ['--tap', '660,400', '--wait', '900'], CLOSE = ['--tap', '971,51', '--wait', '900'];
-const LIGHT = ['--tap', '737,150'], PLUS = ['--tap', '957,159'];
+const HALL = ['--tap', '295,200', '--wait', '900'], STUDY = ['--tap', '660,400', '--wait', '900'], CLOSE = ['--tap', '987,97', '--wait', '900'];
+const LIGHT = ['--tap', '957,161'], PLUS = ['--tap', '918,259'];
 const see = (t) => ['--see', t], settle = ['--wait', '4500'];          // past the "Connected" page
 async function start(...then) {
   const hub = standIn(), box = await startHub(0, hub), panel = startPanel(box.port, ...then);
@@ -61,7 +61,7 @@ runAll({
     if (keep) fs.copyFileSync(panel.shot, path.join(keep, 'room-gone.bmp'));
   },
   async 'a tap on Refresh asks the Hub once to look for a newer plan'() {
-    const { hub, panel, end } = await start(...see('Hall light on 35%;'), ...settle, '--wait', '500', '--tap', '978,35', '--wait', '1200', '--tap', '929,337', '--wait', '1500', ...see('live'), '--wait', '300');
+    const { hub, panel, end } = await start(...see('Hall light on 35%;'), ...settle, '--wait', '500', '--tap', '986,31', '--wait', '1200', '--tap', '946,381', '--wait', '1500', ...see('live'), '--wait', '300');
     await panel.see('Hall light on 35%;'); const plans = hub.plans; assert(!hub.refreshes, 'never by itself');
     await end(); assert.equal(hub.refreshes, 1); assert.equal(hub.plans, plans + 1);
   },
@@ -80,7 +80,7 @@ runAll({
     await end(); assert.equal(hub.commands.length, 0);
   },
   async 'a boiler by hand, then automatic: only that one is locked'() {
-    const first = 'device:kitchen-k2', second = 'device:kitchen-k3', BOILER = ['--tap', '686,230', '--wait', '900'], DIAL_PLUS = ['--tap', '955,277'], BACK = ['--tap', '672,50', '--wait', '900'], OTHER_PLUS = ['--tap', '957,383'];
+    const first = 'device:kitchen-k2', second = 'device:kitchen-k3', BOILER = ['--tap', '760,327', '--wait', '900'], DIAL_PLUS = ['--tap', '969,312'], BACK = ['--tap', '686,97', '--wait', '900'], OTHER_PLUS = ['--tap', '918,551'];
     const target = (d, id) => d.devices.find((x) => x.id === id).controls.find((c) => c.controlId === 'control:target');
     const manual = (c) => { Object.assign(c, { writable: true, automatable: true, interactionKind: 'thermostat', idempotency: 'set_value', confirmationPolicy: 'matching_observation' }); delete c.unsupportedReason; };
     const automatic = (c) => Object.assign(c, { writable: false, automatable: false, interactionKind: 'read_only', idempotency: 'none', confirmationPolicy: 'none', unsupportedReason: 'automatic_heating' });

@@ -6,7 +6,7 @@
 #include "cJSON.h"
 
 static const char *const roles[ROLE_NAMED] =
-    { "power", "brightness", "color", "target_temperature", "ambient_temperature", "active_heat_demand", "opening_percentage", "volume" };
+    { "power", "brightness", "color", "target_temperature", "ambient_temperature", "active_heat_demand", "opening_percentage", "volume", "operating_mode" };
 
 static const cJSON *get(const cJSON *o, const char *k) { return cJSON_GetObjectItemCaseSensitive(o, k); }
 static const char *text(const cJSON *o, const char *k) { const cJSON *v = get(o, k); return cJSON_IsString(v) ? v->valuestring : NULL; }
@@ -90,7 +90,9 @@ static void read_control(const cJSON *c, int slot, control_t *k) {
         const char *value = text(o, "value"), *label = text(o, "label");
         if (k->option_count == MAX_OPTIONS || !value || strlen(value) >= sizeof k->option[0].value) continue;
         strcpy(k->option[k->option_count].value, value);
-        snprintf(k->option[k->option_count++].label, sizeof k->option[0].label, "%.23s", label ? label : value);
+        char *shown = k->option[k->option_count++].label;
+        snprintf(shown, sizeof k->option[0].label, "%.23s", label ? label : value);
+        if (*shown >= 'a' && *shown <= 'z') *shown -= 32;              /* devices say "heat"; people read "Heat" */
     }
     k->min = number(limits, "minimum", 0); k->max = number(limits, "maximum", 0);
     k->ranged = cJSON_IsNumber(get(limits, "minimum")) && cJSON_IsNumber(get(limits, "maximum")) && k->min < k->max;
@@ -111,6 +113,11 @@ static bool read_device(const cJSON *j, stored_device_t *d) {
     copy_name(d->name, d->label);
     d->installed = same(life, "installed");
     d->revision = (int)number(j, "descriptorRevision", 0);
+    bool everyday = false;                             /* has a switch or a target: its technical readings are left to the app */
+    cJSON_ArrayForEach(c, get(j, "controls")) {
+        const char *role = text(c, "semanticRole"), *type = text(c, "valueType");
+        everyday |= (same(role, "power") && same(type, "boolean")) || (same(type, "number") && (same(role, "target_temperature") || same(role, "opening_percentage") || same(role, "position")));
+    }
     int extras = 0;
     cJSON_ArrayForEach(c, get(j, "controls")) {
         const char *type = text(c, "valueType"), *role = text(c, "semanticRole");
@@ -119,11 +126,13 @@ static bool read_device(const cJSON *j, stored_device_t *d) {
         if (!same(type, "boolean") && !same(type, "number") && !same(type, "option") && !same(type, "invoke")) continue;
         if (same(role, "active_heat_production")) d->produces_heat = true;
         if (same(text(c, "unsupportedReason"), "automatic_heating")) d->automatic = true;
+        const char *unit = text(get(c, "constraints"), "unit");
+        if (everyday && same(role, "unknown") && !same(unit, "W") && !same(unit, "kWh") && (!yes(c, "writable") || text(c, "unsupportedReason"))) continue;
         int slot = SLOTS;
         for (int r = 0; r < ROLE_NAMED; r++) {
-            bool wants_bool = r == ROLE_POWER, wants_number = r != ROLE_POWER && r != ROLE_DEMAND;
+            bool wants_bool = r == ROLE_POWER, wants_option = r == ROLE_MODE, wants_number = !wants_bool && !wants_option && r != ROLE_DEMAND;
             if ((same(role, roles[r]) || (r == ROLE_POSITION && same(role, "position")))
-                && !(wants_bool && !same(type, "boolean")) && !(wants_number && !same(type, "number")) && !d->control[r].present) slot = r;
+                && !(wants_bool && !same(type, "boolean")) && !(wants_number && !same(type, "number")) && !(wants_option && !same(type, "option")) && !d->control[r].present) slot = r;
         }
         if (slot == SLOTS) { if (extras == MAX_EXTRA) continue; slot = ROLE_NAMED + extras; }
         read_control(c, slot, &d->control[slot]);

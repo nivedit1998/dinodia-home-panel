@@ -4,9 +4,9 @@
 #include <string.h>
 #include "ui_int.h"
 
-#define VIEW_Y 64
+#define VIEW_Y (HEAD_H + 10)
 #define VIEW_H PLAN_H
-#define OPEN_W 624              /* width left beside the sheet */
+#define OPEN_W BESIDE_W
 #define ZOOM 1000
 
 static home_t *home;
@@ -22,6 +22,19 @@ static cell_t cells[MAX_FLOORS][MAX_ROOMS];
 static int veil = 100;          /* the room being drawn may still be arriving */
 static bool changing;           /* between floors: taps would land on the wrong one */
 static int ox, oy;
+#define ROOM    0x272A31        /* a room's floor */
+#define UNLIT   0x10151E        /* a room this panel does not have, or one still arriving */
+#define GLOW    72
+static uint8_t glow_px[GLOW * GLOW];            /* the light around a bulb: made once, then only copied */
+static lv_image_dsc_t glow_img = { .header = { .magic = LV_IMAGE_HEADER_MAGIC, .cf = LV_COLOR_FORMAT_A8, .w = GLOW, .h = GLOW, .stride = GLOW },
+    .data_size = sizeof glow_px, .data = glow_px };
+static void glow_make(void) {
+    for (int y = 0; y < GLOW; y++)
+        for (int x = 0; x < GLOW; x++) {
+            int dx = 2 * x - GLOW + 1, dy = 2 * y - GLOW + 1, far = (dx * dx + dy * dy) * 100 / (GLOW * GLOW);
+            glow_px[y * GLOW + x] = far >= 100 ? 0 : (uint8_t)((100 - far) * (100 - far) * (100 - far) / 1000000.0 * 150);
+        }
+}
 
 static const floor_t none;
 static const floor_t *cur(void) { return floor_i < home->floor_count ? &home->floors[floor_i] : &none; }
@@ -44,13 +57,20 @@ static void measure(void) {
 }
 static int sx(int x) { return ox + (int)(x * scale + 0.5f); }
 static int sy(int y) { return oy + (int)(y * scale + 0.5f); }
-static uint32_t ink(uint32_t c) { return mix(C_BG, veil < 100 ? mix(0x0C0C0D, c, veil) : c, shade); }
+static uint32_t ink(uint32_t c) { return mix(C_BG, veil < 100 ? mix(UNLIT, c, veil) : c, shade); }
 
 static void fill(lv_layer_t *l, int x1, int y1, int x2, int y2, uint32_t c) {
     lv_draw_rect_dsc_t d; lv_draw_rect_dsc_init(&d);
     d.bg_color = lv_color_hex(ink(c));
     lv_area_t a = { x1, y1, x2 - 1, y2 - 1 };
     lv_draw_rect(l, &d, &a);
+}
+static void shine(lv_layer_t *l, int cx, int cy, uint32_t c, int percent) {
+    lv_draw_image_dsc_t d; lv_draw_image_dsc_init(&d);
+    d.src = &glow_img; d.recolor = lv_color_hex(c); d.recolor_opa = LV_OPA_COVER;
+    d.opa = (lv_opa_t)(255 * percent / 100 * veil / 100 * shade / 100);
+    lv_area_t a = { cx - GLOW / 2, cy - GLOW / 2, cx + GLOW / 2 - 1, cy + GLOW / 2 - 1 };
+    lv_draw_image(l, &d, &a);
 }
 static void line(lv_layer_t *l, int x1, int y1, int x2, int y2, uint32_t c, int w) {
     lv_draw_line_dsc_t d; lv_draw_line_dsc_init(&d);
@@ -79,13 +99,12 @@ static void label(lv_layer_t *l, int cx, int y, const char *s, const lv_font_t *
     lv_draw_label(l, &d, &a);
 }
 
-/* A lit room takes on the light's own brightness and warmth. */
+/* A lit room takes on a little of the light's own brightness and warmth; the open room is blue. */
 static uint32_t room_color(const room_t *r, int i) {
-    if (!r->shown) return 0x0C0C0D;
+    if (!r->shown) return UNLIT;
     const cell_t *q = &cells[floor_i][i];
-    uint32_t c = mix(0x0C0C0D, mix(0x1C1C1E, mix(0xFFE9C8, 0xFF9A30, q->warm), q->glow), q->appear);
-    if (i == highlighted) c = mix(c, C_BLUE, glow * 12 / 100);
-    return c;
+    uint32_t c = mix(UNLIT, mix(ROOM, mix(0xFFE9C8, 0xFF9A30, q->warm), q->glow / 3), q->appear);
+    return i == highlighted ? mix(c, 0x1B3F6E, glow * 85 / 100) : c;
 }
 static bool in_hidden_room(const floor_t *f, shape_t s) {
     int x = s.a, y = s.b;
@@ -106,7 +125,7 @@ static uint32_t color_at(const floor_t *f, int x, int y) {
             rect_t q = f->rooms[i].area[a];
             if (x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h) return room_color(&f->rooms[i], i);
         }
-    return 0x1C1C1E;
+    return ROOM;
 }
 
 #define NAME_MAX_BYTES 200
@@ -137,7 +156,7 @@ static void fit(char *out, const char *name, const lv_font_t *font, int width) {
 static void draw(lv_event_t *e) {
     lv_layer_t *l = lv_event_get_layer(e);
     const floor_t *f = cur();
-    const uint32_t wall = 0xA1A1A6, thin = 0x737378;
+    const uint32_t wall = 0xC3C6D3, thin = 0x858B99;
     measure();
     for (int i = 0; i < f->room_count; i++)
         for (int a = 0; a < f->rooms[i].areas; a++) {
@@ -162,7 +181,7 @@ static void draw(lv_event_t *e) {
         bool flat = q.w > q.h;
         for (int k = 0; k < 3; k++) {
             int p = flat ? y1 + (y2 - y1 - 1) * k / 2 : x1 + (x2 - x1 - 1) * k / 2;
-            if (flat) fill(l, x1, p, x2, p + 1, 0xD1D1D6); else fill(l, p, y1, p + 1, y2, 0xD1D1D6);
+            if (flat) fill(l, x1, p, x2, p + 1, 0xC3C6D3); else fill(l, p, y1, p + 1, y2, 0xC3C6D3);
         }
     }
     for (int i = 0; i < f->door_count; i++) {
@@ -172,41 +191,44 @@ static void draw(lv_event_t *e) {
         if (d.from == 180) { fill(l, x - t, y - r, x + t + 3, y, c); line(l, x, y, x - r, y, wall, 2); }
         else if (d.from == 0) { fill(l, x - t, y, x + t, y + r, c); line(l, x, y, x + r, y, wall, 2); }
         else { fill(l, x, y - t, x + r, y + t, c); line(l, x, y, x, y - r, wall, 2); }
-        arc(l, x, y, r, d.from, d.to, 0x7C7C80, 1);
+        arc(l, x, y, r, d.from, d.to, thin, 1);
     }
     bool small = zoom > ZOOM / 2;
     for (int i = 0; i < f->room_count; i++) {
         const room_t *r = &f->rooms[i];
         if (!r->shown || cells[floor_i][i].appear < 5) continue;
         veil = cells[floor_i][i].appear;
-        int cx = sx(r->label.x), cy = sy(r->label.y) - 6, tall = (int)(r->area[0].h * scale);     /* a low room shows less */
-        const heat_t *h = tall > 56 ? room_heat(r) : NULL;
-        if (h && h->has_temp) {
+        int cx = sx(r->label.x), cy = sy(r->label.y), tall = (int)(r->area[0].h * scale);     /* a low room shows less */
+        const heat_t *h = tall > 62 ? room_heat(r) : NULL;
+        bool warm = h && h->has_temp, bulb = tall >= 84 && room_light_on(r), flame = tall >= 84 && room_boiler_on(r);
+        /* the icon, the name, then the temperature, centred together */
+        char name[NAME_MAX_BYTES];
+        int room_for = room_width(r), name_h = small ? 20 : 24;
+        const lv_font_t *font = small || lv_text_get_width(r->name, (uint32_t)strlen(r->name), &inter_18b, 0) > room_for ? &inter_15 : &inter_18b;
+        int y = cy - (name_h + (warm ? 22 : 0) + (bulb || flame ? 28 : 0)) / 2;
+        if (bulb || flame) {
+            int bx = cx - (flame && bulb ? 15 : 0), fx = cx + (flame && bulb ? 15 : 0);
+            if (bulb) {
+                if (home->hub_connected) shine(l, bx, y + 11, mix(0xFFF0C0, 0xFFC84A, cells[floor_i][i].warm), 40 + cells[floor_i][i].glow * 2);
+                label(l, bx, y, I_BULB_ON, &icons_22, home->hub_connected ? C_YELLOW : C_MUTED);
+            }
+            if (flame) label(l, fx, y, I_FLAME, &icons_22, home->hub_connected ? C_ORANGE : C_MUTED);
+            y += 28;
+        }
+        fit(name, r->name, font, room_for);
+        label(l, cx, y, name, font, C_TEXT);
+        if (warm) {
             char t[16];
             snprintf(t, sizeof t, "%.1f°", (double)h->temp);
-            label(l, cx, cy - (small ? 26 : 30), t, small ? &inter_18b : &inter_26b, heat_stale(home, h) ? C_MUTED : room_calling(r) ? C_ORANGE : C_TEXT);
-        } else cy -= 14;
-        char name[NAME_MAX_BYTES];
-        int room_for = room_width(r);
-        const lv_font_t *font = small || lv_text_get_width(r->name, (uint32_t)strlen(r->name), &inter_18, 0) > room_for ? &inter_15 : &inter_18;
-        fit(name, r->name, font, room_for);
-        label(l, cx, cy + (small ? -4 : 2), name, font, 0xC7C7CC);
-        if (tall < 88) continue;
-        bool bulb = room_light_on(r), flame = room_boiler_on(r);
-        int iy = cy + (small ? 14 : 26);
-        if (bulb) label(l, cx - (flame ? 14 : 0), iy, I_BULB_ON, &icons_22, home->hub_connected ? C_YELLOW : C_MUTED);
-        if (flame) label(l, cx + (bulb ? 14 : 0), iy, I_FLAME, &icons_22, home->hub_connected ? C_ORANGE : C_MUTED);
+            label(l, cx, y + name_h, t, small ? &inter_15 : &inter_18, heat_stale(home, h) ? C_MUTED : room_calling(r) ? 0xFFB54D : 0xD5D9E2);
+        }
     }
     veil = 100;
     if (highlighted >= 0 && highlighted < f->room_count && glow) {
         const room_t *r = &f->rooms[highlighted];
         for (int i = 0; i < r->points; i++) {
             point_t a = r->outline[i], b = r->outline[(i + 1) % r->points];
-            for (int k = 0; k < 6; k++) {               /* the outline runs through the brand colours */
-                int x1 = a.x + (b.x - a.x) * k / 6, y1 = a.y + (b.y - a.y) * k / 6, x2 = a.x + (b.x - a.x) * (k + 1) / 6, y2 = a.y + (b.y - a.y) * (k + 1) / 6;
-                rect_t whole = r->area[0];
-                line(l, sx(x1), sy(y1), sx(x2), sy(y2), mix(0x1C1C1E, brand_color((x1 - whole.x + y1 - whole.y) * 100 / (whole.w + whole.h)), glow), 3);
-            }
+            line(l, sx(a.x), sy(a.y), sx(b.x), sy(b.y), mix(wall, C_BLUE, glow), 4);
         }
     }
 }
@@ -250,6 +272,7 @@ static void tapped(lv_event_t *e) {
 
 lv_obj_t *plan_create(lv_obj_t *parent, home_t *h, void (*on_room)(int)) {
     home = h; room_cb = on_room;
+    glow_make();
     for (int i = 0; i < MAX_FLOORS * MAX_ROOMS; i++) (&cells[0][0])[i] = (cell_t){ .warm = 50, .appear = 100 };
     plan = w_box(parent, 0, VIEW_Y - 4, PANEL_W, VIEW_H + 8, C_BG, 0);
     lv_obj_add_flag(plan, LV_OBJ_FLAG_CLICKABLE);

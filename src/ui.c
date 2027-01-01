@@ -5,20 +5,21 @@
 #define TICK_MS 50
 
 static home_t *home;
-static lv_obj_t *page, *clock_text, *bulbs, *bulb_icon, *inside, *seg, *pill, *seg_text[MAX_FLOORS], *idle, *idle_clock, *idle_info;
+static lv_obj_t *page, *clock_text, *floor_title, *link_dot, *link_text, *seg, *pill, *seg_text[MAX_FLOORS], *idle, *idle_clock, *idle_info;
 static int seg_w = 156, floor_i, hour = 9, minute = 41, idle_seconds = 60;
 static bool idle_on, ready;
 static uint32_t plan_id;
 static const char *shown_floor = "";       /* names are constants */
 
 static void seg_move(int ms) {
+    w_put(floor_title, home->floor_count ? home->floors[floor_i].name : "");
     w_anim(pill, ax_x, lv_obj_get_x(pill), 4 + floor_i * seg_w, ms, 0, NULL);
     for (int i = 0; i < home->floor_count; i++)
         lv_obj_set_style_text_color(seg_text[i], lv_color_hex(i == floor_i ? C_TEXT : C_MUTED), 0);
 }
 static void seg_center(bool open) {
     int w = lv_obj_get_width(seg);
-    w_anim(seg, ax_x, lv_obj_get_x(seg), ((open ? 624 : PANEL_W) - w) / 2, MS_MOVE, 0, NULL);
+    w_anim(seg, ax_x, lv_obj_get_x(seg), ((open ? BESIDE_W : PANEL_W) - w) / 2, MS_MOVE, 0, NULL);
 }
 static void closed(void) { plan_select(-1); seg_center(false); status_center(false); }
 static void on_room(int i) {
@@ -47,9 +48,12 @@ static void floors_build(void) {
     seg_w = n > 3 ? 600 / n : 156;
     lv_obj_set_width(seg, n * seg_w + 8);
     lv_obj_set_x(seg, (PANEL_W - n * seg_w - 8) / 2);
-    pill = w_box(seg, 4, 4, seg_w, 44, C_KEY, 22);
+    pill = w_card(seg, 4, 3, seg_w, 42);
+    w_paint(pill, 0x4A5060);
+    lv_obj_set_style_bg_grad_color(pill, lv_color_hex(0x363C49), 0);
+    lv_obj_set_style_border_color(pill, lv_color_hex(0x757C8C), 0);
     for (int i = 0; i < n; i++) {
-        lv_obj_t *b = w_box(seg, 4 + i * seg_w, 0, seg_w, 52, 0, 0);
+        lv_obj_t *b = w_box(seg, 4 + i * seg_w, 0, seg_w, 48, 0, 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
         char name[24];
         snprintf(name, sizeof name, "%s", home->floors[i].name);
@@ -59,7 +63,7 @@ static void floors_build(void) {
         lv_obj_center(seg_text[i]);
         w_tap(b, on_floor, (void *)(intptr_t)i);
     }
-    if (n) seg_move(1);
+    if (n) seg_move(1); else w_put(floor_title, "");
     w_show(seg, n > 1);
 }
 /* stay on the floor with the same name, if the new plan has it */
@@ -87,18 +91,10 @@ static void idle_text(void) {
     if (home_temperature(home, &warm)) snprintf(t, sizeof t, "%.1f° inside", (double)warm);
     w_put(idle_info, home->hub_connected ? t : "Hub not reachable");
 }
-/* lights on and warmth indoors, beside the clock */
 static void summary(void) {
-    char t[16];
-    float warm;
-    int on = home_lights_on(home);
-    snprintf(t, sizeof t, "%d", on);
-    w_put(bulbs, t);
-    w_tint(bulb_icon, on && home->hub_connected ? C_YELLOW : C_MUTED);
-    w_show(bulbs, on > 0); w_show(bulb_icon, on > 0);
-    bool known = home_temperature(home, &warm);
-    if (known) { snprintf(t, sizeof t, "%.1f°", (double)warm); w_put(inside, t); }
-    w_show(inside, known);
+    bool joining = home->link == LINK_JOINING;
+    w_put(link_text, home->hub_connected ? "Hub connected" : joining ? "Reconnecting" : home->link == LINK_NO_WIFI ? "No Wi-Fi" : "Hub not reachable");
+    w_paint(link_dot, home->hub_connected ? 0x4ADE80 : joining ? C_YELLOW : 0xFF6961);
 }
 static void idle_hidden(lv_anim_t *a) { (void)a; lv_obj_add_flag(idle, LV_OBJ_FLAG_HIDDEN); }
 static void wake(lv_event_t *e) {
@@ -160,33 +156,38 @@ void ui_init(home_t *h, bool setup, void (*backlight)(int)) {
     plan_create(page, home, on_room);
     lv_obj_t *mark = lv_image_create(page), *brand = lv_image_create(page);
     lv_image_set_src(mark, &art_mark_small);
-    lv_obj_set_pos(mark, 26, 18);
+    lv_obj_set_pos(mark, 26, 14);
     lv_image_set_src(brand, &art_name);
-    lv_obj_set_style_image_recolor(brand, lv_color_hex(0xE5E5EA), 0);
+    lv_obj_set_style_image_recolor(brand, lv_color_hex(0xF2F4F8), 0);
     lv_obj_set_style_image_recolor_opa(brand, LV_OPA_COVER, 0);
-    lv_obj_set_pos(brand, 68, 26);
+    lv_obj_set_pos(brand, 68, 22);
+    w_box(page, 186, 14, 1, 32, C_LINE, 0);
+    w_box(page, 0, HEAD_H, PANEL_W, 1, C_LINE, 0);
+    floor_title = w_text(page, "", &inter_18b, C_TEXT);
+    lv_obj_set_width(floor_title, 300);
+    lv_obj_set_style_text_align(floor_title, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(floor_title, LV_ALIGN_TOP_MID, 0, 20);
     lv_obj_t *info = w_box(page, 0, 0, LV_SIZE_CONTENT, 40, C_BG, 0);
-    lv_obj_align(info, LV_ALIGN_TOP_RIGHT, -84, 14);
+    lv_obj_align(info, LV_ALIGN_TOP_RIGHT, -74, 11);
     lv_obj_set_flex_flow(info, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(info, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(info, 6, 0);
-    bulb_icon = w_text(info, I_BULB_ON, &icons_22, C_YELLOW);
-    bulbs = w_text(info, "", &inter_18, C_TEXT);
-    lv_obj_set_style_margin_right(bulbs, 14, 0);
-    inside = w_text(info, "", &inter_18, C_TEXT);
-    lv_obj_set_style_margin_right(inside, 14, 0);
+    lv_obj_set_style_pad_column(info, 10, 0);
+    link_dot = w_box(info, 0, 0, 10, 10, C_MUTED, 5);
+    link_text = w_text(info, "", &inter_15, 0xD5D9E2);
+    lv_obj_set_style_margin_right(link_text, 16, 0);
     clock_text = w_text(info, "", &inter_18b, C_TEXT);
-    lv_obj_t *gear = w_button(page, I_GEAR, &icons_22, PANEL_W - 72, 10, 52, 48, C_BG);
+    lv_obj_t *gear = w_button(page, I_GEAR, &icons_22, PANEL_W - 64, 6, 52, 48, C_BG);
     lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), lv_color_hex(C_MUTED), 0);
     w_tap(gear, on_gear, NULL);
 
-    seg = w_box(page, 0, 532, 0, 52, C_CARD, 26);
+    seg = w_card(page, 0, 536, 0, 50);
+    lv_obj_set_style_radius(seg, 18, 0);
     plan_id = home->plan_id;
     floors_build();
     status_create(page, screen, home, home_ready, set_up);
     sheet_create(page, home, closed, backlight);
 
-    idle = w_box(screen, 0, 0, PANEL_W, PANEL_H, C_BG, 0);
+    idle = w_box(screen, 0, 0, PANEL_W, PANEL_H, 0x000000, 0);
     lv_obj_add_flag(idle, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(idle, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(idle, wake, LV_EVENT_CLICKED, NULL);

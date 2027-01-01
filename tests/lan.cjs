@@ -21,7 +21,7 @@ async function hubProcess({ hubOs, days, short, baseline, ...options }) {
     Object.assign(pilot.fixture, set);
     if (sync) await pilot.hub.pairing.syncNow();
     if (acknowledge) { const i = identity(); await i.initialize(); i.acknowledge(i.publicReport().nextCertificateGeneration); }
-    process.send({ dispatches: pilot.fixture.dispatches, reads: pilot.fixture.reads, asked: pilot.fixture.sync.filter((t) => JSON.parse(t).runtime.capabilities.homePanelFloorplanV1 === true).length, syncs: pilot.fixture.sync.length });
+    process.send({ dispatches: pilot.fixture.dispatches, sent: pilot.fixture.sent, reads: pilot.fixture.reads, asked: pilot.fixture.sync.filter((t) => JSON.parse(t).runtime.capabilities.homePanelFloorplanV1 === true).length, syncs: pilot.fixture.sync.length });
   });
   process.send({ host: pilot.host, jobCode: pilot.jobCode, ca: fs.readFileSync(pilot.certificate, 'utf8') });
 }
@@ -67,10 +67,10 @@ async function home(test) {
 }
 
 const tests = {
-  'pairs, shows one room live, view only, and is wiped when removed': () => home(async (h) => {
+  'pairs, shows one room live, switches its light, and is wiped when removed': () => home(async (h) => {
     await h.start();
-    const p = await h.pair('--see', 'Hall light Off', '--see', 'Hall light On', '--wait', '4000', '--shot', 'AUTO', '--tap', '512,330', '--wait', '1200', '--tap', '735,140', '--wait', '1500', '--see', 'Hall light On;', '--shot', 'SHOT', '--until', 'removed');
-    await p.see('Hall light Off'); await h.tell({ light: 'ON' }); await p.see('Hall light On'); await p.see('Hall light On;');
+    const p = await h.pair('--see', 'Hall light off', '--see', 'Hall light on', '--wait', '4000', '--shot', 'AUTO', '--tap', '512,330', '--wait', '1200', '--see', 'Hall light on;', '--tap', '957,161', '--see', 'Hall light off;', '--wait', '400', '--shot', 'SHOT', '--until', 'removed');
+    await p.see('Hall light off'); await h.tell({ light: 'ON' }); await p.see('Hall light on'); await p.see('Hall light off;'); for (let i = 0; i < 100 && !fs.existsSync(p.shot); i++) await wait(50);
     const [one, ...more] = await h.panels(); assert(!more.length);
     await h.post('remove', { panelId: one.panelId }); await p.ended;
     assert(!fs.existsSync(h.file));
@@ -103,7 +103,7 @@ const tests = {
   'the saved floor plan follows an edit by itself, survives a power cut, and Refresh is limited': () => home(async (h) => {
     await h.start();
     assert.equal((await h.tell({ sync: true })).asked, 0, 'no plan is asked for before a panel is paired');
-    const p = await h.pair('--wait', '4500', '--see', '[Ground floor Hallway 312x416]', '--see', '[1st floor Hallway 440x440]', '--wait', '600', '--tap', '978,35', '--wait', '1200', '--tap', '929,337', '--wait', '1500', '--tap', '929,337', '--see', 'lost', '--see', '[1st floor Hallway 440x440]', '--wait', '300');
+    const p = await h.pair('--wait', '4500', '--see', '[Ground floor Hallway 312x416]', '--see', '[1st floor Hallway 440x440]', '--wait', '600', '--tap', '986,31', '--wait', '1200', '--tap', '946,381', '--wait', '1500', '--tap', '946,381', '--see', 'lost', '--see', '[1st floor Hallway 440x440]', '--wait', '300');
     const first = await h.tell({ sync: true }); assert(first.asked >= 1); await p.see('[Ground floor Hallway 312x416]');
     const before = (await h.tell({ sync: true })).reads; assert.equal(before, 1, 'an unchanged plan is fetched once');
     await h.tell({ set: { floors: [{ level: 1, areas: [{ areaId: 'local:hall', x: 0, y: 0, width: 20, height: 20 }, { areaId: 'local:study', x: 20, y: 0, width: 10, height: 10 }] }], planRevision: 2 } });
@@ -113,12 +113,12 @@ const tests = {
   }),
   'the real Hub server turns the radiator, and says so when it does not': () => home(async (h) => {
     await h.start();
-    const plus = ['--tap', '957,159'], see = (t) => ['--see', t];
+    const plus = ['--tap', '918,333'], see = (t) => ['--see', t];
     const p = await h.pair(...see('Radiator 21.0 now 19.5;'), '--wait', '4500', '--tap', '512,330', '--wait', '1200', ...plus, ...see('Radiator 21.5 now 19.5 waiting;'), ...see('Radiator 21.5 now 19.5;'), '--wait', '500', '--shot', 'SHOT',
-      '--tap', '690,230', '--wait', '1500', '--tap', '672,51', '--wait', '1200', ...see('Radiator 24.0 now 20.1;'),
+      ...see('Radiator 24.0 now 20.1;'),
       ...plus, ...see('Radiator 24.0 now 20.1 failed;'), ...see('Radiator 24.0 now 20.1;'), ...see('Radiator 24.0 now 20.2;'), ...plus, ...see('Radiator 24.5 now 20.2 waiting;'), ...see('Radiator 24.0 now 20.2 failed;'), '--wait', '300');
     await p.see('Radiator 21.5 now 19.5;'); for (let i = 0; i < 100 && !fs.existsSync(p.shot); i++) await wait(50);
-    await wait(3000); assert.equal((await h.tell({})).dispatches, 1, 'the light is view only: nothing is sent for it');
+    await wait(3000); assert.equal((await h.tell({})).dispatches, 1);
     await h.tell({ set: { mode: 'refuse' }, radiator: 24, room: 20.1 }); await p.see('Radiator 24.0 now 20.1 failed;'); await p.see('Radiator 24.0 now 20.1;');
     await h.tell({ set: { mode: 'silent' }, room: 20.2 }); await p.ended;
     assert.equal((await h.tell({})).dispatches, 3, 'one dispatch for each tap, never a repeat');
@@ -126,10 +126,27 @@ const tests = {
   }),
   'a power cut while the radiator is being set never sends it again': () => home(async (h) => {
     await h.start();
-    const p = await h.pair('--see', 'Radiator 21.0 now 19.5;', '--wait', '4500', '--tap', '512,330', '--wait', '1200', '--tap', '957,159', '--see', 'Radiator 21.5 now 19.5 waiting;', '--see', 'lost', '--see', 'live | Hallway: Hall light Off; Radiator 21.0 now 19.5;', '--wait', '2500');
+    const p = await h.pair('--see', 'Radiator 21.0 now 19.5;', '--wait', '4500', '--tap', '512,330', '--wait', '1200', '--tap', '918,333', '--see', 'Radiator 21.5 now 19.5 waiting;', '--see', 'lost', '--see', 'live | Hallway: Hall light off; Radiator 21.0 now 19.5;', '--wait', '2500');
     await h.tell({ set: { mode: 'silent' } }); await p.see('Radiator 21.5 now 19.5 waiting;');
     for (let i = 0; i < 40 && !(await h.tell({})).dispatches; i++) await wait(20);
     await h.kill(); await p.see('lost'); await h.start(); await p.ended; assert.equal((await h.tell({})).dispatches, 0);
+  }),
+  'lights, a blind and a Matter boiler, each with the command the app would cause': () => home(async (h) => {
+    await h.start({ everyday: true });
+    const see = (t) => ['--see', t], tap = (at) => ['--tap', at];
+    // Ceiling light, Hall light, Matter lamp, Wall light, then Boiler, Radiator and Towel rail, then Blind and Front door
+    const p = await h.pair(...see('Ceiling light off;'), '--wait', '4500', ...tap('512,330'), '--wait', '1200',
+      ...tap('957,161'), ...see('Ceiling light on 50%;'), ...tap('957,309'), ...see('Matter lamp on;'), ...tap('957,383'), ...see('Wall light on;'),
+      ...tap('918,555'), ...see(' Boiler 10.5 now 20.5 waiting;'), ...see(' Boiler 10.5 now 20.5;'), '--shot', 'AUTO',
+      ...tap('760,161'), '--wait', '900', '--drag', '838,420,838,270', ...see('Ceiling light on 7'), '--wait', '700', ...tap('903,527'), '--wait', '700', ...tap('686,97'), '--wait', '900',
+      '--drag', '760,570,760,80', '--wait', '1500', ...tap('760,482'), '--wait', '900', ...tap('915,207'), ...see('Blind 7'), '--wait', '900', '--shot', 'SHOT',
+      ...tap('686,97'), '--wait', '900', ...tap('760,390'), '--wait', '900', '--shot', 'PHOTO', ...tap('725,391'), ...see('Towel rail 20.0 now 18.0 off;'), '--wait', '300');
+    await p.ended;
+    const { sent } = await h.tell({}), zigbee = sent.filter((x) => x.update).map((x) => x.update), matter = sent.filter((x) => x.command).map((x) => [x.command, x.args.command_name || x.args.attribute_path, x.args.value]);
+    assert.deepEqual(matter, [['device_command', 'On', undefined], ['write_attribute', '1/513/18', 1050]]);
+    assert.deepEqual(zigbee.map((u) => Object.keys(u)[0]), ['state', 'state', 'brightness', 'color_temp', 'position', 'system_mode'], JSON.stringify(zigbee));
+    assert.equal(zigbee[0].state, 'ON'); assert.equal(zigbee[5].system_mode, 'off'); assert(zigbee[2].brightness > 177 && zigbee[2].brightness < 204); assert(zigbee[4].position >= 70 && zigbee[4].position < 80);
+    if (process.env.KEEP) { fs.copyFileSync(p.shot, process.env.KEEP + '.blind'); fs.copyFileSync(p.auto, process.env.KEEP + '.hall'); fs.copyFileSync(p.photo, process.env.KEEP + '.mode'); }
   }),
 };
 runAll(tests);
