@@ -42,6 +42,10 @@ module.exports = function standIn(options = {}) {
           return inner(req, res);
         }
         const command = req.url === prefix + '/commands' && req.method === 'POST', ask = req.method === 'GET' && req.url.startsWith(prefix + '/commands/'), snap = req.url === prefix + '/snapshot', plan = req.url === prefix + '/floorplan';
+        if (req.url === prefix + '/floorplan/refresh' && req.method === 'POST' && known(req)) {
+          let body = ''; for await (const c of req) body += c;
+          if (body !== '{}') fail('bad refresh'); hub.refreshes = (hub.refreshes || 0) + 1; return json(res, 202, {});
+        }
         if (!command && !ask && !snap && !plan) return inner(req, res);
         if (!known(req)) return no(res, 401, 'SIGN_IN_REQUIRED');
         if (plan) {

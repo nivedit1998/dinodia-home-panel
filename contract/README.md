@@ -38,6 +38,7 @@ Prefix `/api/dinodia/panel/v1`, on the LAN HTTPS listener only. The Hub admits a
 | `GET /events?stream=S&after=N` (WebSocket) | Changes | `event-*.json` |
 | `POST /commands`, `GET /commands/{commandId}` | One request, and its outcome | `command*.json` |
 | `GET /floorplan` | Rooms by floor | `floorplan.json` |
+| `POST /floorplan/refresh` | Someone tapped "Refresh floor plan" | body `{}` |
 
 All but pairing and session need `Authorization: Bearer <session>`; the session never appears in a URL or a log. Errors use the Hub's existing `{ "error": { code, message, requestId, retryable } }`.
 
@@ -141,7 +142,13 @@ The panel signs the parts `dinodia-panel-session-v1`, `hubId`, `installationId`,
 
 ## Floor plan
 
-`{ schemaVersion, homeId, panelId, viewRevision, revision, floors: [{ level, areas: [{ areaId, x, y, width, height }] }] }`, on the Platform's 48 x 64 grid. Only chosen rooms, and only floors that hold one. The `ETag` covers Home, panel, plan revision and `viewRevision`; `If-None-Match` returns 304 only on an exact match, after access is checked. It drops a saved plan whose Home or panel differs, and never draws a room missing from the latest snapshot. It asks only at start-up, when the chosen rooms in a new snapshot differ, on "Refresh floor plan", or after `changed: floorplan`; after a failure, every 30 seconds. The Hub always answers from its own copy, so none of this causes a cloud call. A chosen room the plan does not place is shown on a page called "Other rooms", so a missing plan never stops control. The panel keeps the plan in memory only and does not need `If-None-Match`.
+`{ schemaVersion, homeId, panelId, viewRevision, revision, floors: [{ level, areas: [{ areaId, x, y, width, height }] }] }`, on the Platform's 48 x 64 grid. Only chosen rooms, and only floors that hold one. The `ETag` covers Home, panel, plan revision and `viewRevision`; `If-None-Match` returns 304 only on an exact match, after access is checked. It drops a saved plan whose Home or panel differs, and never draws a room missing from the latest snapshot. It asks only at start-up, when the chosen rooms in a new snapshot differ, on "Refresh floor plan", or after `changed: floorplan`; after a failure, every 30 seconds. The Hub always answers a read from its own copy, so none of this causes a cloud call.
+
+**Refresh.** Only a person's tap sends `POST /floorplan/refresh`, once, never repeated by itself. The Hub checks the session, answers `202 {}` at once and, at most once a minute for the whole Hub, asks the Platform for the plan. If this panel's rooms look different it sends `changed: floorplan`. Too soon, or no internet: still 202, and nothing happens. The panel ignores the answer and reads the Hub's copy as usual.
+
+**Changes by themselves.** With a panel paired, the Hub puts `homePanelFloorplanV1: true` in its signed sync capabilities. The reply may then carry `floorplanDigest`. The Hub fetches only when it differs from the digest it last fetched, and keeps its copy when it is missing. Loss of Home or authority clears the copy.
+
+ A chosen room the plan does not place is shown on a page called "Other rooms", so a missing plan never stops control. The panel keeps the plan in memory only and does not need `If-None-Match`.
 
 ## Must be tested before a real home
 

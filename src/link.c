@@ -227,6 +227,7 @@ static struct {
     char question[MAX_COMMANDS][40];                    /* outcomes to ask for, once each */
     int questions;
     bool replan, plan_bad, plan_asked;                  /* read the floor plan now; later; someone is waiting for it */
+    bool plan_fetch;                                    /* and have the Hub look for a newer one: only ever a person's tap */
     bool resnap, refused;                               /* the screens need a snapshot; they could not use the last one */
 } shared = { .link = LINK_JOINING };
 
@@ -258,7 +259,7 @@ static void say_link(link_t link) {
 static void clear_all(void) {                           /* with the lock */
     while (shared.messages) free(shared.message[--shared.messages].json);
     while (shared.commands) free(shared.command[--shared.commands]);
-    shared.questions = 0; shared.resnap = shared.refused = shared.replan = shared.plan_bad = shared.plan_asked = false;
+    shared.questions = 0; shared.resnap = shared.refused = shared.replan = shared.plan_bad = shared.plan_asked = shared.plan_fetch = false;
 }
 static void hand_over(int kind, char *json) {           /* takes the text */
     pthread_mutex_lock(&lock);
@@ -505,6 +506,12 @@ static void read_plan(port_conn_t *c) {
     if (status == 200) hand_over(PLAN, reply);
     else { free(reply); hand_over(NO_PLAN, strdup("")); }
 }
+/* The Hub answers at once and says so on the feed if the plan turns out to be newer. Its answer changes nothing here. */
+static void fetch_plan(port_conn_t *c) {
+    char *reply = NULL;
+    port_request(c, "POST", ROUTE "/floorplan/refresh", session, "{}", SMALL, &reply);
+    free(reply);
+}
 static uint32_t rooms_of(const cJSON *snapshot) {
     uint32_t h = 2166136261u;
     const cJSON *a;
@@ -571,9 +578,9 @@ static visit_t follow(port_conn_t *feed) {
         if (f == FEED_TEXT) hand_over(EVENT, event);
         pthread_mutex_lock(&lock);
         bool stop = shared.pair, again = shared.resnap, refused = shared.refused, work = shared.commands, ask = shared.questions;
-        bool replan = shared.replan;
+        bool replan = shared.replan, fetch = shared.plan_fetch;
         plan_wanted |= replan || shared.plan_bad;
-        shared.hurry = shared.replan = shared.plan_bad = false;
+        shared.hurry = shared.replan = shared.plan_bad = shared.plan_fetch = false;
         pthread_mutex_unlock(&lock);
         if (stop) return AGAIN;
         if (refused) return FAILED;
@@ -583,6 +590,7 @@ static visit_t follow(port_conn_t *feed) {
         if (plan_wanted && (replan || t - plan_tried > PLAN_AGAIN_MS)) {
             port_conn_t *c = pinned(&trust, key);
             plan_tried = now_ms();
+            if (c && fetch) fetch_plan(c);
             if (c) read_plan(c); else hand_over(NO_PLAN, strdup(""));
             port_close(c);
         }
@@ -691,7 +699,7 @@ void link_ask(ask_t what) {
     pthread_mutex_lock(&lock);
     if (what == ASK_PAIR) { shared.pair = true; shared.pairing = (pairing_t){ .state = PAIR_FINDING }; }
     else if (what == ASK_RECONNECT) { shared.hurry = true; shared.link = LINK_JOINING; shared.changed = true; }
-    else if (what == ASK_FLOOR_PLAN && shared.link == LINK_LIVE) shared.replan = shared.plan_asked = shared.changed = true;
+    else if (what == ASK_FLOOR_PLAN && shared.link == LINK_LIVE) shared.replan = shared.plan_fetch = shared.plan_asked = shared.changed = true;
     pthread_cond_signal(&nudge);
     pthread_mutex_unlock(&lock);
 }
