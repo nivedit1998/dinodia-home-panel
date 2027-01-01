@@ -52,6 +52,7 @@ Setup (welcome, looking for networks, password, joining, finding the Hub, QR, co
 ## Check it
 
     ctest --test-dir build
+    node tests/taps.cjs                 # quick, slow and repeated taps on the sample home
     node tests/joint.cjs                # the panel and the test Hub together, over TLS
     node tests/live.cjs                 # live updates and control, against the test Hub
     node tests/keep.cjs                 # finds its Hub by mDNS, and still knows it after closing (Mac only, nothing leaves it)
