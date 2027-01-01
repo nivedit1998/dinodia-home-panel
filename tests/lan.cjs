@@ -14,17 +14,14 @@ async function hubProcess({ hubOs, days, short, baseline, ...options }) {
     return run(command, args, config);
   } });
   const pilot = await startPilot({ ...options, now, ...(short && { lanTlsIdentityForTest: identity() }), ...(baseline && { baseline: path.join(hubOs, '../Prod/src/server.js') }) });
-  let revision = 1;
-  process.on('message', async ({ light, acknowledge }) => {
-    if (light) {
-      const id = 'device:pilot-light', entity = id + ':0:state';
-      const store = pilot.hub.store, at = new Date(now()).toISOString(), generation = store.syncSourceGeneration ?? store.setSyncSourceGeneration(1);      // as the radio's own report is saved
-      const device = store.getDevice(id), e = device.entities[entity], { sourceKey } = exactSource(device, e, { controlId: e.capability.controlId, semanticRole: 'power' }, generation);
-      await store.updateEntity(id, entity, { state: light, stateRevision: ++revision, lastChanged: at, sourceKey, lastReported: { value: light, observedAt: at, receivedAt: at, sourceGeneration: generation, sourceKey, revision } });
-      pilot.hub.eventBus.emit('state_changed', { entity_id: entity });
-    }
+  process.on('message', async ({ light, radiator, room, set, sync, acknowledge }) => {
+    if (light) await pilot.report('device:pilot-light', light);
+    if (radiator) await pilot.report('device:pilot-radiator', radiator);
+    if (room) await pilot.report('device:pilot-radiator', room, 'ambient');
+    Object.assign(pilot.fixture, set);
+    if (sync) await pilot.hub.pairing.syncNow();
     if (acknowledge) { const i = identity(); await i.initialize(); i.acknowledge(i.publicReport().nextCertificateGeneration); }
-    process.send({ done: true });
+    process.send({ dispatches: pilot.fixture.dispatches, reads: pilot.fixture.reads, asked: pilot.fixture.sync.filter((t) => JSON.parse(t).runtime.capabilities.homePanelFloorplanV1 === true).length, syncs: pilot.fixture.sync.length });
   });
   process.send({ host: pilot.host, jobCode: pilot.jobCode, ca: fs.readFileSync(pilot.certificate, 'utf8') });
 }
@@ -44,7 +41,7 @@ async function home(test) {
       login = null;
     },
     async kill() { const gone = once(hub, 'exit'); hub.kill('SIGKILL'); await gone; },
-    async tell(what) { const answer = once(hub, 'message'); hub.send(what); await answer; },
+    async tell(what) { const answer = once(hub, 'message'); hub.send(what); return (await answer)[0]; },
     async post(route, body) {
       login ||= route === 'login' ? {} : await h.post('login', { code: hello.jobCode }).then((r) => r);
       const origin = `https://${hello.host}:${at.lanPort}`;
@@ -72,8 +69,8 @@ async function home(test) {
 const tests = {
   'pairs, shows one room live, view only, and is wiped when removed': () => home(async (h) => {
     await h.start();
-    const p = await h.pair('--see', 'Hall light Unknown', '--see', 'Hall light On', '--wait', '4000', '--shot', 'AUTO', '--tap', '512,330', '--wait', '1200', '--tap', '735,140', '--wait', '1500', '--see', 'Hall light On;', '--shot', 'SHOT', '--until', 'removed');
-    await p.see('Hall light Unknown'); await h.tell({ light: 'ON' }); await p.see('Hall light On'); await p.see('Hall light On;');
+    const p = await h.pair('--see', 'Hall light Off', '--see', 'Hall light On', '--wait', '4000', '--shot', 'AUTO', '--tap', '512,330', '--wait', '1200', '--tap', '735,140', '--wait', '1500', '--see', 'Hall light On;', '--shot', 'SHOT', '--until', 'removed');
+    await p.see('Hall light Off'); await h.tell({ light: 'ON' }); await p.see('Hall light On'); await p.see('Hall light On;');
     const [one, ...more] = await h.panels(); assert(!more.length);
     await h.post('remove', { panelId: one.panelId }); await p.ended;
     assert(!fs.existsSync(h.file));
@@ -102,6 +99,37 @@ const tests = {
     await h.kill(); await h.start({ days: 3 });
     await h.panel('--see', 'live | Hallway:').ended;
     assert.equal((await h.panels()).length, 1);
+  }),
+  'the saved floor plan follows an edit by itself, survives a power cut, and Refresh is limited': () => home(async (h) => {
+    await h.start();
+    assert.equal((await h.tell({ sync: true })).asked, 0, 'no plan is asked for before a panel is paired');
+    const p = await h.pair('--wait', '4500', '--see', '[Ground floor Hallway 312x416]', '--see', '[1st floor Hallway 440x440]', '--wait', '600', '--tap', '978,35', '--wait', '1200', '--tap', '929,337', '--wait', '1500', '--tap', '929,337', '--see', 'lost', '--see', '[1st floor Hallway 440x440]', '--wait', '300');
+    const first = await h.tell({ sync: true }); assert(first.asked >= 1); await p.see('[Ground floor Hallway 312x416]');
+    const before = (await h.tell({ sync: true })).reads; assert.equal(before, 1, 'an unchanged plan is fetched once');
+    await h.tell({ set: { floors: [{ level: 1, areas: [{ areaId: 'local:hall', x: 0, y: 0, width: 20, height: 20 }, { areaId: 'local:study', x: 20, y: 0, width: 10, height: 10 }] }], planRevision: 2 } });
+    await h.tell({ sync: true }); await p.see('[1st floor Hallway 440x440]');
+    await wait(5500); assert.equal((await h.tell({})).reads, 3, 'two taps on Refresh, one fetch');
+    await h.kill(); await p.see('lost'); await h.start({ initialFloors: [] }); await p.ended;
+  }),
+  'the real Hub server turns the radiator, and says so when it does not': () => home(async (h) => {
+    await h.start();
+    const plus = ['--tap', '957,159'], see = (t) => ['--see', t];
+    const p = await h.pair(...see('Radiator 21.0 now 19.5;'), '--wait', '4500', '--tap', '310,330', '--wait', '1200', ...plus, ...see('Radiator 21.5 now 19.5 waiting;'), ...see('Radiator 21.5 now 19.5;'), '--wait', '500', '--shot', 'SHOT',
+      '--tap', '690,230', '--wait', '1500', '--tap', '971,51', '--wait', '900', '--tap', '310,330', '--wait', '1200', ...see('Radiator 24.0 now 20.1;'),
+      ...plus, ...see('Radiator 24.0 now 20.1 failed;'), ...see('Radiator 24.0 now 20.1;'), ...see('Radiator 24.0 now 20.2;'), ...plus, ...see('Radiator 24.5 now 20.2 waiting;'), ...see('Radiator 24.0 now 20.2 failed;'), '--wait', '300');
+    await p.see('Radiator 21.5 now 19.5;'); for (let i = 0; i < 100 && !fs.existsSync(p.shot); i++) await wait(50);
+    await wait(3000); assert.equal((await h.tell({})).dispatches, 1, 'the light is view only: nothing is sent for it');
+    await h.tell({ set: { mode: 'refuse' }, radiator: 24, room: 20.1 }); await p.see('Radiator 24.0 now 20.1 failed;'); await p.see('Radiator 24.0 now 20.1;');
+    await h.tell({ set: { mode: 'silent' }, room: 20.2 }); await p.ended;
+    assert.equal((await h.tell({})).dispatches, 3, 'one dispatch for each tap, never a repeat');
+    if (process.env.KEEP) fs.copyFileSync(p.shot, process.env.KEEP + '.radiator');
+  }),
+  'a power cut while the radiator is being set never sends it again': () => home(async (h) => {
+    await h.start();
+    const p = await h.pair('--see', 'Radiator 21.0 now 19.5;', '--wait', '4500', '--tap', '310,330', '--wait', '1200', '--tap', '957,159', '--see', 'Radiator 21.5 now 19.5 waiting;', '--see', 'lost', '--see', 'live | Hallway: Hall light Off; Radiator 21.0 now 19.5;', '--wait', '2500');
+    await h.tell({ set: { mode: 'silent' } }); await p.see('Radiator 21.5 now 19.5 waiting;');
+    for (let i = 0; i < 40 && !(await h.tell({})).dispatches; i++) await wait(20);
+    await h.kill(); await p.see('lost'); await h.start(); await p.ended; assert.equal((await h.tell({})).dispatches, 0);
   }),
 };
 runAll(tests);
