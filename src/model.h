@@ -34,6 +34,7 @@ typedef struct {
     bool offline;              /* the Hub cannot reach the device */
     bool pending;              /* sent, not yet confirmed by the Hub */
     bool failed;               /* the last request did not work; clears by itself */
+    bool automatic;            /* a boiler relay the Hub switches from radiator demand */
     int source;                /* index in the store */
 } device_t;
 
@@ -44,6 +45,8 @@ typedef struct {
     float temp, target, min, max, step;
     bool fresh;                /* the temperature reading is current */
     int reading_age;           /* minutes */
+    bool automatic;            /* the Hub sets it from radiator demand */
+    bool adjustable;           /* this panel may set the target */
     int demand;                /* reported by the device: 1 heating, 0 idle; NONE if it does not say */
     bool offline, pending, failed;
     int source;
@@ -114,7 +117,7 @@ int  room_light_level(const room_t *room);           /* 0 to 100, brightest ligh
 const heat_t *room_heat(const room_t *room);         /* whose reading stands for the room; NULL if none */
 bool heat_calling(const heat_t *heat);               /* asking for heat */
 bool heat_stale(const home_t *home, const heat_t *heat);
-bool heat_locked(const home_t *home, const heat_t *heat); /* boiler under automatic control */
+bool heat_locked(const heat_t *heat); /* boiler under automatic control */
 bool room_calling(const room_t *room);               /* a radiator is asking for heat */
 bool room_boiler_on(const room_t *room);
 int  room_at(const floor_t *floor, int x, int y);    /* -1 if none or not shown */
@@ -126,7 +129,7 @@ bool set_target(home_t *home, room_t *room, int heat, float target);
 /* any other control, by its slot in the stored device; an option takes its index */
 bool set_control(home_t *home, room_t *room, int device, int slot, double value);
 const stored_device_t *device_data(const home_t *home, const device_t *device);
-bool device_locked(const home_t *home, const device_t *device);   /* a boiler relay under automatic control */
+bool device_locked(const device_t *device);   /* a boiler relay under automatic control */
 void control_text(const control_t *c, char *out, size_t n);       /* its value in words */
 
 #endif

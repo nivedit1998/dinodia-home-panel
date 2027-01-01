@@ -27,7 +27,7 @@ bool heat_calling(const heat_t *h) {
     return h->has_temp && h->has_target && h->target > h->temp + 0.2f;
 }
 bool heat_stale(const home_t *home, const heat_t *h) { return !home->hub_connected || h->offline || !h->fresh; }
-bool heat_locked(const home_t *home, const heat_t *h) { return h->kind == HEAT_BOILER && home->boiler_automatic; }
+bool heat_locked(const heat_t *h) { return h->automatic; }
 static bool any_calling(const room_t *room, heat_kind_t kind) {
     for (int i = 0; i < room->heat_count; i++) if (room->heat[i].kind == kind && heat_calling(&room->heat[i])) return true;
     return false;
@@ -100,11 +100,13 @@ static void add_heat(home_t *home, room_t *room, int source) {
     const control_t *target = &d->control[ROLE_TARGET], *ambient = &d->control[ROLE_AMBIENT], *demand = &d->control[ROLE_DEMAND];
     heat_t *h = &room->heat[room->heat_count++];
     *h = (heat_t){ .name = d->name, .source = source, .offline = d->offline || !d->installed, .pending = target->waiting, .failed = target->failed_ms > 0,
-        .kind = mentions(d->label, "boiler") || mentions(d->name, "boiler") ? HEAT_BOILER : HEAT_RADIATOR,
+        .kind = d->automatic || mentions(d->label, "boiler") || mentions(d->name, "boiler") ? HEAT_BOILER : HEAT_RADIATOR,
         .has_temp = ambient->known, .temp = (float)ambient->value, .fresh = ambient->fresh,
         .has_target = target->known || target->waiting, .target = (float)control_value(target),
         .min = (float)target->min, .max = (float)target->max, .step = (float)target->step,
         .demand = demand->known ? demand->value != 0 : NONE };
+    h->automatic = d->automatic || (home->boiler_automatic && h->kind == HEAT_BOILER);
+    h->adjustable = target->writable && !h->automatic;
     h->reading_age = age_of(&home->store, ambient);
 }
 void control_text(const control_t *c, char *out, size_t n) {
@@ -157,6 +159,7 @@ static void add_device(home_t *home, room_t *room, int source) {
     device_t *l = &room->devices[room->device_count++];
     *l = (device_t){ .name = d->name, .source = source, .offline = d->offline || !d->installed, .kind = kind_of(d),
         .has_power = power->present && power->writable, .level = NONE, .warmth = NONE, .pending = waiting, .failed = failed && !waiting };
+    l->automatic = d->automatic || (home->boiler_automatic && l->kind == DEVICE_BOILER);
     const control_t *main = power->present ? power : shown;
     if (main) {
         l->known = main->known || main->waiting;
@@ -253,7 +256,7 @@ static device_t *allowed(home_t *home, room_t *room, int i) {
 }
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 const stored_device_t *device_data(const home_t *home, const device_t *d) { return &home->store.device[d->source]; }
-bool device_locked(const home_t *home, const device_t *d) { return d->kind == DEVICE_BOILER && home->boiler_automatic; }
+bool device_locked(const device_t *d) { return d->automatic; }
 static bool send(home_t *home, int source, int slot, double value) {
     bool ok = store_command(&home->store, &home->store.device[source], slot, value);
     arrange(home);
@@ -262,7 +265,7 @@ static bool send(home_t *home, int source, int slot, double value) {
 
 bool set_power(home_t *home, room_t *room, int i, bool on) {
     device_t *d = allowed(home, room, i);
-    return d && d->has_power && !device_locked(home, d) && send(home, d->source, ROLE_POWER, on);
+    return d && d->has_power && !device_locked(d) && send(home, d->source, ROLE_POWER, on);
 }
 bool set_level(home_t *home, room_t *room, int i, int level) {
     device_t *d = allowed(home, room, i);
@@ -286,11 +289,11 @@ bool set_warmth(home_t *home, room_t *room, int i, int warmth) {
 bool set_target(home_t *home, room_t *room, int i, float target) {
     if (!home->hub_connected || !room->shown || i < 0 || i >= room->heat_count) return false;
     heat_t *h = &room->heat[i];
-    if (h->offline || heat_locked(home, h) || target < h->min || target > h->max) return false;
+    if (h->offline || !h->adjustable || target < h->min || target > h->max) return false;
     return send(home, h->source, ROLE_TARGET, target);
 }
 bool set_control(home_t *home, room_t *room, int i, int slot, double value) {
     device_t *d = allowed(home, room, i);
-    if (!d || slot < 0 || slot >= SLOTS || device_locked(home, d)) return false;
+    if (!d || slot < 0 || slot >= SLOTS || device_locked(d)) return false;
     return send(home, d->source, slot, value);
 }

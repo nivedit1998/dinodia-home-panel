@@ -26,13 +26,13 @@ async function startHub(port = 0, more = {}) {      // more.wrap: put a stand-in
 }
 // Welcome, open Wi-Fi network, then wait for the QR and photograph it
 function startPanel(port, ...then) {
-  const d = folder(), photo = path.join(d, 'qr.bmp'), shot = path.join(d, 'home.bmp'); let error = '';
-  const p = spawn(panelProgram, ['--test-hub', String(port), '--script', '--wait', '2300', '--tap', '512,460', '--wait', '2300', '--tap', '500,261', '--until', 'scan', '--wait', '1200', '--shot', photo, ...then.map((a) => a === 'SHOT' ? shot : a)]);
+  const d = folder(), photo = path.join(d, 'qr.bmp'), shot = path.join(d, 'home.bmp'), auto = path.join(d, 'auto.bmp'); let error = '';
+  const p = spawn(panelProgram, ['--test-hub', String(port), '--script', '--wait', '2300', '--tap', '512,460', '--wait', '2300', '--tap', '500,261', '--until', 'scan', '--wait', '1200', '--shot', photo, ...then.map((a) => a === 'SHOT' ? shot : a === 'AUTO' ? auto : a)]);
   const saw = []; let out = '';
   p.stdout.on('data', (t) => { out += t; const l = out.split('\n'); out = l.pop(); saw.push(...l.map((x) => x.replace(/^saw /, ''))); });
   p.stderr.on('data', (t) => { error += t; });
   const see = async (what) => { for (let i = 0; i < 900 && !saw.includes(what); i++) { if (p.exitCode !== null) throw new Error('panel ended: ' + error); await wait(50); } assert(saw.includes(what), 'panel never saw ' + what + ' ' + error); saw.splice(0, saw.indexOf(what) + 1); };
-  return { photo, shot, see, ended: once(p, 'close').then(([code]) => assert.equal(code, 0, 'panel: ' + error)) };
+  return { photo, shot, auto, see, ended: once(p, 'close').then(([code]) => assert.equal(code, 0, 'panel: ' + error)) };
 }
 async function readQr(file) {
   for (let i = 0; i < 300 && !(fs.existsSync(file) && fs.statSync(file).size === 54 + 1024 * 600 * 4); i++) await wait(100);

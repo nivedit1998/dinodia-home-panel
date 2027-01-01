@@ -118,6 +118,7 @@ static bool read_device(const cJSON *j, stored_device_t *d) {
         /* free text is left to the phone; a type this panel does not know is left out */
         if (!same(type, "boolean") && !same(type, "number") && !same(type, "option") && !same(type, "invoke")) continue;
         if (same(role, "active_heat_production")) d->produces_heat = true;
+        if (same(text(c, "unsupportedReason"), "automatic_heating")) d->automatic = true;
         int slot = SLOTS;
         for (int r = 0; r < ROLE_NAMED; r++) {
             bool wants_bool = r == ROLE_POWER, wants_number = r != ROLE_POWER && r != ROLE_DEMAND;
@@ -221,10 +222,6 @@ bool store_snapshot(store_t *s, const char *json) {
         strcpy(n->panel_id, s->panel_id);
         n->view_revision = (int64_t)number(panel, "viewRevision", 0);
         n->boiler_automatic = panel ? false : s->boiler_automatic;
-        if (panel) cJSON_ArrayForEach(j, get(data, "devices")) {
-            const cJSON *c;
-            cJSON_ArrayForEach(c, get(j, "controls")) if (same(text(c, "unsupportedReason"), "automatic_heating")) n->boiler_automatic = true;
-        }
         n->send = s->send;
         n->loaded = true;
         memcpy(s, n, sizeof *s);

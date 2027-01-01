@@ -12,6 +12,7 @@
 static home_t *home;
 static room_t *room;
 static int device = -1, heat;
+static char heater[ID_SIZE];       /* the heater on the dial, by ID: its place may change */
 static void (*close_cb)(void);
 static void (*light_cb)(int);
 static int brightness = 80;
@@ -132,12 +133,12 @@ static void show_target(float target) {
     if (target != h->target) { asked.target = target; asked.demand = NONE; }    /* preview while dragging */
     bool calling = heat_calling(&asked);
     char t[24];
-    if (heat_locked(home, h)) snprintf(t, sizeof t, calling ? "On" : "Off");
+    if (heat_locked(h)) snprintf(t, sizeof t, calling ? "On" : "Off");
     else if (!h->has_target && target == h->target) snprintf(t, sizeof t, "--");
     else snprintf(t, sizeof t, "%.1f°", (double)target);
     w_put(dial_target, t);
     int place = (int)((target - h->min) * 100 / (h->max - h->min));
-    lv_color_t c = lv_color_hex(heat_locked(home, h) && !calling ? 0x68686A : heat_color(place));
+    lv_color_t c = lv_color_hex(heat_locked(h) && !calling ? 0x68686A : heat_color(place));
     if (!lv_color_eq(lv_obj_get_style_arc_color(dial, LV_PART_INDICATOR), c)) lv_obj_set_style_arc_color(dial, c, LV_PART_INDICATOR);
     w_show(dial_flame, calling && home->hub_connected && !h->pending);
 }
@@ -160,7 +161,8 @@ void sheet_sync(void) {
     put_name(title, room->name);
     if (dial) {
         const heat_t *h = &room->heat[heat];
-        bool locked = heat_locked(home, h), usable_heat = home->hub_connected && !h->offline && !locked;
+        strcpy(heater, home->store.device[h->source].id);
+        bool locked = heat_locked(h), usable_heat = home->hub_connected && !h->offline && h->adjustable;
         if (!lv_obj_has_state(dial, LV_STATE_PRESSED)) {
             int to = (int)((h->target - h->min) / h->step + 0.5f), from = lv_arc_get_value(dial);
             if (to != dial_to) {
@@ -184,7 +186,7 @@ void sheet_sync(void) {
         w_tint(dial_now, h->failed || h->offline ? 0xFF8A80 : C_MUTED);
         brand_busy(&dial_busy, lv_obj_get_parent(dial), 24, (W - 2 * PAD) / 2, 182, h->pending);
         w_enable(dial, usable_heat);
-        w_show(dial_step[0], !locked); w_show(dial_step[1], !locked);
+        w_show(dial_step[0], h->adjustable); w_show(dial_step[1], h->adjustable);
         w_enable(dial_step[0], usable_heat && h->target > h->min);
         w_enable(dial_step[1], usable_heat && h->target < h->max);
         for (int i = 0; i < room->heat_count && tab[i]; i++) {
@@ -241,7 +243,7 @@ static void on_warmth(lv_event_t *e) { set_warmth(home, room, device, (int)(intp
 static void rows_sync(const device_t *d) {
     const stored_device_t *data = device_data(home, d);
     put_name(big_name, d->name);
-    bool can = usable(d) && !device_locked(home, d);
+    bool can = usable(d) && !device_locked(d);
     for (int i = 0; i < SLOTS; i++) {
         const control_t *c = &data->control[i];
         if (!row[i].value) continue;
@@ -412,13 +414,14 @@ static void dial_range(void) {
     const heat_t *h = &room->heat[heat];
     lv_arc_set_range(dial, 0, (int)((h->max - h->min) / h->step + 0.5f));
 }
-static void on_tab(lv_event_t *e) {
-    heat = (int)(intptr_t)lv_event_get_user_data(e);
+static void show_heat(int i) {
+    heat = i;
     lv_anim_delete(dial, ax_dial);
     syncing = true; dial_range(); syncing = false;
     dial_to = NONE;
     sheet_sync();
 }
+static void on_tab(lv_event_t *e) { show_heat((int)(intptr_t)lv_event_get_user_data(e)); }
 static void on_close(lv_event_t *e) { (void)e; sheet_close(); }
 
 static void header(lv_obj_t *p, const char *text) {
@@ -536,7 +539,12 @@ void sheet_room(room_t *r) {
 
 void sheet_rebuild(void) {
     if (!open || !room) return;
-    if (room->shown) sheet_room(room); else sheet_close();
+    if (!room->shown) { sheet_close(); return; }
+    char was[ID_SIZE];
+    strcpy(was, dial ? heater : "");
+    sheet_room(room);
+    for (int i = 1; i < room->heat_count; i++)          /* stay on the same heater, so the next tap is for it */
+        if (!strcmp(home->store.device[room->heat[i].source].id, was)) show_heat(i);
 }
 
 static void on_brightness(lv_event_t *e) {

@@ -101,7 +101,7 @@ int main(int argc, char **argv) {
     assert(home->boiler_automatic && boiler->target == 10 && !room_boiler_on(kitchen));
     assert(set_target(home, living, 0, 25)); pass(600);
     assert(room_calling(living) && boiler->target == 30 && room_boiler_on(kitchen));
-    assert(heat_locked(home, boiler) && !heat_locked(home, radiator) && !set_target(home, kitchen, 1, 20));
+    assert(heat_locked(boiler) && !heat_locked(radiator) && !set_target(home, kitchen, 1, 20));
 
     /* names changed in the app */
     hub_rename();
@@ -188,6 +188,7 @@ int main(int argc, char **argv) {
     c = (store_t){0};
     assert(store_snapshot(&c, example("snapshot")) && c.area_count == 2 && c.device_count == 5 && !strcmp(c.area[0].name, "Entrance"));
     assert(!c.device[2].control[ROLE_TARGET].writable && c.device[2].control[ROLE_TARGET].known);      /* automatic boiler */
+    assert(c.device[2].automatic && !c.device[1].automatic);
     stored_device_t *later = &c.device[4];
     assert(later->control[ROLE_POWER].writable && later->control[ROLE_NAMED].present && !later->control[ROLE_NAMED].writable);
     assert(store_event(&c, example("event-command-applied")) && store_event(&c, example("event-state")) && !c.needs_snapshot);

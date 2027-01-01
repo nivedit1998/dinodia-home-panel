@@ -111,7 +111,7 @@ static const char *words(void) {
         }
         for (int k = 0; k < r->heat_count; k++) {
             const heat_t *h = &r->heat[k];
-            n += snprintf(t + n, sizeof t - (size_t)n, " %s %.1f now %.1f%s%s%s;", h->name, (double)h->target, (double)h->temp, h->offline ? " offline" : "", h->pending ? " waiting" : "", h->failed ? " failed" : "");
+            n += snprintf(t + n, sizeof t - (size_t)n, " %s %.1f now %.1f%s%s%s%s;", h->name, (double)h->target, (double)h->temp, h->offline ? " offline" : "", h->automatic ? " automatic" : "", h->pending ? " waiting" : "", h->failed ? " failed" : "");
         }
     }
     return t;

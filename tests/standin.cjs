@@ -26,6 +26,7 @@ module.exports = function standIn(options = {}) {
     quietly(change) { change(data); data.panel.viewRevision++; },
     choose(list) { rooms = list; data.panel.viewRevision++; stream = 'stream:' + randomUUID(); sequence = 0; log = []; hub.close(4409); },
     stopping() { for (const s of raw) s.destroy(); },
+    states: (id) => data.states.find((s) => s.deviceId === id && s.controlId === 'control:target').value,
     skip() { sequence++; }, close(code) { for (const s of sockets) code ? s.close(code) : s.terminate(); },
     wrap(server) {
       const [inner] = server.listeners('request').slice(-1);
@@ -54,11 +55,13 @@ module.exports = function standIn(options = {}) {
         const c = JSON.parse(text); hub.commands.push(c);
         if (hub.mode === 'lost before') return req.socket.destroy();
         const [d, k] = find(c.deviceId, c.controlId), { panelId, viewRevision, ...rest } = c;
-        if (!P.command(c) || panelId !== data.panel.panelId || !k || !V.validateCommand({ ...rest, homeMembershipId: 'membership:check' }, d, k, 'membership:check')) fail('bad command ' + text);
+        const late = viewRevision !== data.panel.viewRevision;            // the control may have changed since: refused below, as the Hub does
+        if (!P.command(c) || panelId !== data.panel.panelId || !k || !late && !V.validateCommand({ ...rest, homeMembershipId: 'membership:check' }, d, k, 'membership:check')) fail('bad command ' + text);
         if (receipts.has(c.commandId)) fail('sent twice');
         const result = (status, errorCode = null) => ({ commandId: c.commandId, homeId: home.homeId, status, acceptedAt: status === 'denied' ? null : now(), completedAt: status === 'accepted' ? null : now(), errorCode });
         const settle = (r) => { receipts.set(c.commandId, r); if (!P.result(r)) fail('bad result'); hub.send(r); };
-        if (viewRevision !== data.panel.viewRevision) { const r = result('denied', 'VIEW_CHANGED'); receipts.set(c.commandId, r); return json(res, 200, r); }
+        if (late) { const r = result('denied', 'VIEW_CHANGED'); receipts.set(c.commandId, r); return json(res, 200, r); }
+        if (!k.writable) fail('sent for a control the panel may not use');
         receipts.set(c.commandId, result('accepted'));
         if (hub.mode === 'refuse') { json(res, 202, receipts.get(c.commandId)); return setTimeout(() => settle(result('failed', 'DEVICE_REFUSED')), 200); }
         if (hub.mode === 'lost after') req.socket.destroy(); else json(res, 202, receipts.get(c.commandId));

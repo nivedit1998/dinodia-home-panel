@@ -66,4 +66,31 @@ runAll({
     const quiet = Date.now(); await panel.see('lost'); assert(Date.now() - quiet < 26000); hub.silent = false;
     await end(); assert.equal(hub.commands.length, 0);
   },
+  async 'a boiler by hand, then automatic: only that one is locked'() {
+    const first = 'device:kitchen-k2', second = 'device:kitchen-k3', BOILER = ['--tap', '823,111', '--wait', '700'], OTHER = ['--tap', '934,111', '--wait', '700'];
+    const target = (d, id) => d.devices.find((x) => x.id === id).controls.find((c) => c.controlId === 'control:target');
+    const manual = (c) => { Object.assign(c, { writable: true, automatable: true, interactionKind: 'thermostat', idempotency: 'set_value', confirmationPolicy: 'matching_observation' }); delete c.unsupportedReason; };
+    const automatic = (c) => Object.assign(c, { writable: false, automatable: false, interactionKind: 'read_only', idempotency: 'none', confirmationPolicy: 'none', unsupportedReason: 'automatic_heating' });
+    const { hub, panel, end } = await start(...see('Kitchen:'), ...settle, ...see('Spare boiler'), ...STUDY, ...BOILER, ...PLUS, ...see('Boiler 12.5 now 20.0 waiting;'), ...see('Boiler 12.5 now 20.0;'), '--shot', 'SHOT',
+      ...see('Boiler 12.5 now 20.0 automatic;'), '--wait', '600', ...PLUS, '--wait', '300', ...see('Boiler 30.0 now 20.0 automatic;'), '--wait', '900', ...PLUS, '--wait', '300', '--shot', 'AUTO',
+      ...OTHER, ...PLUS, ...see('Spare boiler 12.5 now 20.0;'), ...see('Boiler 20.0 now 20.0;'), ...BOILER, '--wait', '1000', ...PLUS, ...see('Boiler 20.0 now 20.0 automatic failed;'), '--wait', '300');
+    await panel.see('Kitchen:'); await wait(300);
+    hub.changed((d) => {
+      manual(target(d, first));
+      const copy = JSON.parse(JSON.stringify(d.devices.find((x) => x.id === first)).replaceAll(first, second));
+      d.devices.push(copy); d.panel.deviceNames[second] = 'Spare boiler';
+      for (const s of d.states.filter((x) => x.deviceId === first)) { if (s.controlId === 'control:target') s.value = 12; if (s.lastReported) s.lastReported.value = s.value; d.states.push({ ...JSON.parse(JSON.stringify(s)), deviceId: second }); }
+    });
+    await panel.see('Boiler 12.5 now 20.0;');
+    for (let i = 0; i < 100 && !fs.existsSync(panel.shot); i++) await wait(50);
+    hub.changed((d) => automatic(target(d, first))); await panel.see('Boiler 12.5 now 20.0 automatic;'); await wait(1200);
+    hub.report(first, 'control:target', 30);
+    await panel.see('Spare boiler 12.5 now 20.0;');
+    assert.deepEqual(hub.commands.map((c) => [c.deviceId, c.value]), [[first, 12.5], [second, 12.5]], 'nothing was sent for the automatic boiler, or another heater');
+    hub.changed((d) => manual(target(d, first))); hub.report(first, 'control:target', 20); await panel.see('Boiler 20.0 now 20.0;');
+    hub.quietly((d) => automatic(target(d, first)));                // switched on just before the panel hears of it
+    await end();
+    if (keep) { fs.copyFileSync(panel.shot, path.join(keep, 'boiler.bmp')); fs.copyFileSync(panel.auto, path.join(keep, 'boiler-auto.bmp')); }
+    assert.equal(hub.commands.length, 3); assert.equal(hub.states(first), 20, 'the late tap changed nothing');
+  },
 });

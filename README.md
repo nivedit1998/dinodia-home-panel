@@ -87,7 +87,7 @@ Same shape as the tenant iOS app: areas, devices, controls and control states fr
 - Every screen follows from this data, including connection, updates and removal (`home_t`). Each tile and each room remembers what it last showed and redraws only itself, only when that changes.
 - Readings past `validUntil` are greyed with their age, from `lastReported` (state evidence version 2).
 - A missed or restarted event stream triggers a new snapshot. One difference: the app re-reads the snapshot after every event; the panel applies the change from the event.
-- Names use the app's `tenant-device-context` fields. `panel.boilerAutomatic` is the panel's own addition: the Hub does not send it yet.
+- Names use the app's `tenant-device-context` fields. `panel.boilerAutomatic` is for the sample home only; a Hub marks the boiler's own controls instead.
 
 Check the messages with the real Hub's validators:
 
@@ -100,7 +100,7 @@ The proposed messages between the panel and Hub OS are in `contract/`.
 
 Every device the Hub sends is shown, with the tenant app's picture for it: lights, radiators, boilers, plugs and switches, fans, blinds, speakers, sensors, locks and anything else. Radiators and boilers with a target get the heating dial; others get a tile, and an arrow opens each control (switch, slider, choices, button or reading). Locks are shown but never unlocked from the panel. Free-text controls are left to the phone. Limits per room: 8 tiles and 3 heaters; per device, 4 controls beyond the standard ones.
 
-Under automatic boiler control the Hub sets the boiler from radiator demand and undoes manual changes, so the panel locks it.
+Under automatic boiler control the Hub sets the boiler from radiator demand and undoes manual changes, so the panel locks that boiler (any control marked `automatic_heating`) and shows On or Off. Any other boiler stays adjustable. Tested with the stand-in only; the test Hub has no boiler yet.
 
 Room and device names come from the Hub, which already receives them from the Platform (`overrideName`, then `customerLabel`, then the original name). The panel has no account login. Bundled letters are basic Latin only; accented names need a larger font set before real homes.
 

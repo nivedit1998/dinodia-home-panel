@@ -49,6 +49,7 @@ typedef struct {
     bool installed, offline;
     int revision;                  /* descriptorRevision */
     bool produces_heat;
+    bool automatic;                /* the Hub runs this boiler from radiator demand */
     control_t control[SLOTS];
 } stored_device_t;
 
@@ -59,7 +60,7 @@ typedef struct {
     int64_t view_revision;         /* a real Hub: what this panel may see and do */
     int64_t sequence, now_ms;      /* the Hub's clock, carried on between messages */
     bool loaded, needs_snapshot;
-    bool boiler_automatic;
+    bool boiler_automatic;         /* the app's way of saying so: every boiler */
     int area_count, device_count, area_name_count, device_name_count;
     stored_name_t area[MAX_AREAS], area_name[MAX_AREAS];
     stored_device_t device[MAX_DEVICES];
