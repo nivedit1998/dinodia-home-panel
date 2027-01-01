@@ -100,6 +100,8 @@ The proposed messages between the panel and Hub OS are in `contract/`.
 
 Every device the Hub sends is shown, with the tenant app's picture for it: lights, radiators, boilers, plugs and switches, fans, blinds, speakers, sensors, locks and anything else. Radiators and boilers with a target get the heating dial; others get a tile, and an arrow opens each control (switch, slider, choices, button or reading). Locks are shown but never unlocked from the panel. Free-text controls are left to the phone. Limits per room: 8 tiles and 3 heaters; per device, 4 controls beyond the standard ones.
 
+As in the tenant app, every device has its own tile. A radiator or boiler tile shows its reading and target with − and +; tapping it opens its own dial. There are no tabs.
+
 Under automatic boiler control the Hub sets the boiler from radiator demand and undoes manual changes, so the panel locks that boiler (any control marked `automatic_heating`) and shows On or Off. Any other boiler stays adjustable. Run `await post('fixture', { action: 'automatic', enabled: true })` in the installer page's console to see it with the test Hub.
 
 Room and device names come from the Hub, which already receives them from the Platform (`overrideName`, then `customerLabel`, then the original name). The panel has no account login. Bundled letters are basic Latin only; accented names need a larger font set before real homes.

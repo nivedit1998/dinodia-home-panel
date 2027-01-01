@@ -2,7 +2,7 @@
 //   node tests/control.cjs ["../Hub OS/Dev"] [folder for pictures]
 const { assert, fs, path, wait, startHub, startPanel, enrol, runAll } = require('./rig.cjs'), standIn = require('./standin.cjs'), keep = process.argv[3];
 const HALL = ['--tap', '295,200', '--wait', '900'], STUDY = ['--tap', '660,400', '--wait', '900'], CLOSE = ['--tap', '971,51', '--wait', '900'];
-const LIGHT = ['--tap', '737,150'], PLUS = ['--tap', '954,315'];
+const LIGHT = ['--tap', '737,150'], PLUS = ['--tap', '957,159'];
 const see = (t) => ['--see', t], settle = ['--wait', '4500'];          // past the "Connected" page
 async function start(...then) {
   const hub = standIn(), box = await startHub(0, hub), panel = startPanel(box.port, ...then);
@@ -67,13 +67,13 @@ runAll({
     await end(); assert.equal(hub.commands.length, 0);
   },
   async 'a boiler by hand, then automatic: only that one is locked'() {
-    const first = 'device:kitchen-k2', second = 'device:kitchen-k3', BOILER = ['--tap', '823,111', '--wait', '700'], OTHER = ['--tap', '934,111', '--wait', '700'];
+    const first = 'device:kitchen-k2', second = 'device:kitchen-k3', BOILER = ['--tap', '686,230', '--wait', '900'], DIAL_PLUS = ['--tap', '955,277'], BACK = ['--tap', '672,50', '--wait', '900'], OTHER_PLUS = ['--tap', '957,383'];
     const target = (d, id) => d.devices.find((x) => x.id === id).controls.find((c) => c.controlId === 'control:target');
     const manual = (c) => { Object.assign(c, { writable: true, automatable: true, interactionKind: 'thermostat', idempotency: 'set_value', confirmationPolicy: 'matching_observation' }); delete c.unsupportedReason; };
     const automatic = (c) => Object.assign(c, { writable: false, automatable: false, interactionKind: 'read_only', idempotency: 'none', confirmationPolicy: 'none', unsupportedReason: 'automatic_heating' });
-    const { hub, panel, end } = await start(...see('Kitchen:'), ...settle, ...see('Spare boiler'), ...STUDY, ...BOILER, ...PLUS, ...see('Boiler 12.5 now 20.0 waiting;'), ...see('Boiler 12.5 now 20.0;'), '--shot', 'SHOT',
-      ...see('Boiler 12.5 now 20.0 automatic;'), '--wait', '600', ...PLUS, '--wait', '300', ...see('Boiler 30.0 now 20.0 automatic;'), '--wait', '900', ...PLUS, '--wait', '300', '--shot', 'AUTO',
-      ...OTHER, ...PLUS, ...see('Spare boiler 12.5 now 20.0;'), ...see('Boiler 20.0 now 20.0;'), ...BOILER, '--wait', '1000', ...PLUS, ...see('Boiler 20.0 now 20.0 automatic failed;'), '--wait', '300');
+    const { hub, panel, end } = await start(...see('Kitchen:'), ...settle, ...see('Spare boiler'), ...STUDY, ...BOILER, ...DIAL_PLUS, ...see('Boiler 12.5 now 20.0 waiting;'), ...see('Boiler 12.5 now 20.0;'), '--shot', 'SHOT',
+      ...see('Boiler 12.5 now 20.0 automatic;'), '--wait', '600', ...DIAL_PLUS, '--wait', '300', ...see('Boiler 30.0 now 20.0 automatic;'), '--wait', '900', ...DIAL_PLUS, '--wait', '300', '--shot', 'AUTO',
+      ...BACK, ...OTHER_PLUS, ...see('Spare boiler 12.5 now 20.0;'), ...see('Boiler 20.0 now 20.0;'), '--wait', '400', ...BOILER, '--wait', '1000', ...DIAL_PLUS, ...see('Boiler 20.0 now 20.0 automatic failed;'), '--wait', '300');
     await panel.see('Kitchen:'); await wait(300);
     hub.changed((d) => {
       manual(target(d, first));
