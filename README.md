@@ -39,9 +39,15 @@ In setup: password `wrongpass` is refused, "Neighbour" has no Hub, and on "Home 
 
 Set the panel up as far as its QR. Open the printed installer page, enter the printed job code, choose a screenshot of the QR, name the panel and pick its rooms. The browser warns about the test certificate. Choose Hallway for a light and a radiator you can control; the Study light is view only. To change things from the Hub's side, see `docs/home-panel-step-2.md` in Hub OS/Dev. Wi-Fi and the two-room plan are stand-ins, and pairing is forgotten when the window closes. After five minutes the QR replaces itself.
 
+### With the real Hub server
+
+    ./try-hub-server.sh # the Hub software itself, with a made-up home, on this Mac only
+
+The panel finds it by itself and remembers it: close the panel, open it again from the same Terminal, and it connects. One room, view only. Its light says Unknown, because no real device has reported. Stopping wipes both.
+
 ## Screens
 
-Setup (welcome, looking for networks, password, joining, finding the Hub, QR, connected, and what can go wrong at each), starting, floor plan with floor switcher, room, device, empty room, panel settings, reconnecting, no Wi-Fi, no Hub, no rooms, panel removed, updating, idle clock.
+Setup (welcome, looking for networks, password, joining, finding the Hub, QR, connected, and what can go wrong at each), starting, floor plan with floor switcher, room, device, empty room, panel settings, reconnecting, no Wi-Fi, no Hub, no rooms, panel removed, pair again, updating, idle clock.
 
 ## Check it
 
@@ -49,6 +55,7 @@ Setup (welcome, looking for networks, password, joining, finding the Hub, QR, co
     node tests/joint.cjs                # the panel and the test Hub together, over TLS
     node tests/live.cjs                 # live updates and control, against the test Hub
     node tests/keep.cjs                 # finds its Hub by mDNS, and still knows it after closing (Mac only, nothing leaves it)
+    node tests/lan.cjs                  # the real Hub server's LAN listener: power cut, certificate change, downgrade
     node tests/control.cjs              # the same with a stand-in (tests/standin.cjs), for gaps and a silent Hub
     ./build/panel_sim --script --wait 1000 --tap 200,330 --wait 600 --shot /tmp/room.bmp --stats
 

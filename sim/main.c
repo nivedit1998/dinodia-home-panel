@@ -103,7 +103,7 @@ static bool reached(const char *what) {
 /* what the panel holds, for tests: "live | Hallway: Hall light on 35%; | Study: Radiator 21.0 now 19.5;" */
 static const char *words(void) {
     static char t[8000];
-    int n = snprintf(t, sizeof t, "%s", shown_home->removed ? "removed" : shown_home->hub_connected ? "live" : shown_home->link == LINK_NO_HUB ? "lost" : "joining");
+    int n = snprintf(t, sizeof t, "%s", shown_home->removed ? "removed" : shown_home->hub_connected ? "live" : shown_home->link == LINK_NO_HUB ? "lost" : shown_home->link == LINK_UNKNOWN ? "unknown here" : "joining");
     for (int f = 0; f < shown_home->floor_count; f++) for (int i = 0; i < shown_home->floors[f].room_count; i++) {
         const room_t *r = &shown_home->floors[f].rooms[i];
         if (!r->shown) continue;

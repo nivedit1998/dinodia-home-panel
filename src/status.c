@@ -4,7 +4,7 @@
 #include "ui_int.h"
 #define START_MS 1900           /* long enough for the mark to draw itself */
 
-typedef enum { NOTHING, STARTING, NO_WIFI, NO_HUB, NO_ROOMS, REMOVED, UPDATING, UPDATED } kind_t;
+typedef enum { NOTHING, STARTING, NO_WIFI, NO_HUB, UNKNOWN, NO_ROOMS, REMOVED, UPDATING, UPDATED } kind_t;
 static home_t *home;
 static lv_obj_t *root, *view, *pill, *pill_icon, *pill_text, *pill_spin, *pill_try, *ring, *percent;
 static void (*home_cb)(void), (*setup_cb)(bool);
@@ -17,6 +17,7 @@ static kind_t wanted(void) {
     if (home->removed) return REMOVED;
     if (home->update == 100) return UPDATED;
     if (home->update != NONE) return UPDATING;
+    if (home->link == LINK_UNKNOWN) return UNKNOWN;
     if (!home->store.loaded) return home->link == LINK_NO_WIFI ? NO_WIFI : home->link == LINK_NO_HUB ? NO_HUB : STARTING;
     return home_empty(home) ? NO_ROOMS : !home->floor_count ? STARTING : NOTHING;
 }
@@ -61,16 +62,17 @@ static void build(kind_t k) {
     }
     static const struct { const char *title, *note; } say[] = {
         [NO_WIFI] = { "No Wi-Fi", "The panel can't join your network" }, [NO_HUB] = { "Can't find your Hub", "Check that it is switched on" },
+        [UNKNOWN] = { "Pair this panel again", "Your Hub was restored or changed" },
         [NO_ROOMS] = { "No rooms yet", "Choose this panel's rooms on the Hub" }, [REMOVED] = { "Panel removed", "Set it up again to use it here" },
     };
     brand_mark(view, x, 104, false, k == NO_ROOMS);
     middle(say[k].title, &inter_26b, C_TEXT, 272, 60);
     middle(say[k].note, &inter_18, C_MUTED, 314, 120);
     if (k == NO_ROOMS) { waiting("Waiting for rooms", 420, 300); return; }
-    lv_obj_t *b = brand_button(view, k == REMOVED ? "Set up" : "Try again", (PANEL_W - 220) / 2, 392, 220, 60);
-    w_tap(b, k == REMOVED ? on_setup : on_try, NULL);
+    lv_obj_t *b = brand_button(view, k == REMOVED ? "Set up" : k == UNKNOWN ? "Pair again" : "Try again", (PANEL_W - 220) / 2, 392, 220, 60);
+    w_tap(b, k == REMOVED || k == UNKNOWN ? on_setup : on_try, NULL);
     w_fade_in(b, 320, 180);
-    if (k != REMOVED) {
+    if (k != REMOVED && k != UNKNOWN && panel_has_wifi()) {
         b = w_button(view, "Choose Wi-Fi", &inter_18b, (PANEL_W - 220) / 2, 466, 220, 56, C_CARD);
         w_tap(b, on_wifi, NULL);
         w_fade_in(b, 320, 240);

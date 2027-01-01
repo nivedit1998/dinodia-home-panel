@@ -35,7 +35,9 @@ function runPanel(how, ...then) {
   p.stdout.on('data', (t) => { out += t; const l = out.split('\n'); out = l.pop(); saw.push(...l.map((x) => x.replace(/^saw /, ''))); });
   p.stderr.on('data', (t) => { error += t; });
   const see = async (what) => { for (let i = 0; i < 900 && !saw.includes(what); i++) { if (p.exitCode !== null) throw new Error('panel ended: ' + error); await wait(50); } assert(saw.includes(what), 'panel never saw ' + what + ' ' + error); saw.splice(0, saw.indexOf(what) + 1); };
-  return { photo, shot, auto, see, ended: once(p, 'close').then(([code]) => assert.equal(code, 0, 'panel: ' + error)) };
+  const ended = once(p, 'close').then(([code]) => assert.equal(code, 0, 'panel: ' + error));
+  ended.catch(() => {});                                // whoever awaits it still fails; the clean-up runs too
+  return { photo, shot, auto, see, ended };
 }
 async function readQr(file) {
   for (let i = 0; i < 300 && !(fs.existsSync(file) && fs.statSync(file).size === 54 + 1024 * 600 * 4); i++) await wait(100);
@@ -56,4 +58,4 @@ async function runAll(tests) {                          // separate Hubs and por
   finished = true;
   process.exit(results.length && results.every(Boolean) ? 0 : 1);
 }
-module.exports = { assert, fs, path, https, hubOs, wait, folder, startHub, startPanel, runPanel, setup, scan, enrol, confirms, runAll, testCertificate, once };
+module.exports = { assert, fs, path, https, hubOs, wait, folder, startHub, startPanel, runPanel, setup, scan, readQr, enrol, confirms, runAll, testCertificate, once };

@@ -77,7 +77,7 @@ typedef struct {
 } floor_t;
 
 /* How the panel reaches the Hub. hub_connected is true only when LIVE. */
-typedef enum { LINK_LIVE, LINK_JOINING, LINK_NO_WIFI, LINK_NO_HUB } link_t;
+typedef enum { LINK_LIVE, LINK_JOINING, LINK_NO_WIFI, LINK_NO_HUB, LINK_UNKNOWN } link_t;      /* unknown: the right Hub answers, but no longer has this panel */
 typedef enum { PLAN_READY, PLAN_LOADING, PLAN_FAILED } plan_state_t;
 
 typedef struct {

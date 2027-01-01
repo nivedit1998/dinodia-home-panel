@@ -403,6 +403,8 @@ static port_conn_t *pinned(trust_t *t, port_key_t *key) {
     return NULL;
 }
 typedef enum { SIGNED_IN, NOT_NOW, REMOVED_HERE } sign_t;
+#define REFUSALS 3                                      /* in a row, before telling someone to pair again */
+static int refusals;
 static sign_t sign_in(port_conn_t *c, trust_t *t, port_key_t *key, char session[44]) {
     char *body = NULL, *reply = NULL, id[ID_SIZE], sig[92];
     uint8_t message[1400], signature[64], raw[32];
@@ -426,8 +428,9 @@ static sign_t sign_in(port_conn_t *c, trust_t *t, port_key_t *key, char session[
             trust_t now = *t;
             if (link_new_pins(&now, reply)) { if (!memcmp(&now, t, sizeof now) || save(&now, saved.hub, key)) *t = now; }
             else fputs("The Hub's certificate details conflict with the saved ones. Keeping the saved ones.\n", stderr);
-            out = SIGNED_IN;
+            out = SIGNED_IN; refusals = 0;
         } else if (status == 403 && code && !strcmp(code, "PANEL_REMOVED")) out = REMOVED_HERE;
+        else if (status == 401 && refusals < REFUSALS) refusals++;      /* a Hub that was restored or put back a version; nothing is erased */
         cJSON_Delete(r);
         if (reply) port_wipe(reply, strlen(reply));
         free(reply);
@@ -509,7 +512,7 @@ static uint32_t rooms_of(const cJSON *snapshot) {
     return h;
 }
 static void removed_here(void) {
-    plan_wanted = true; plan_rooms = 0;
+    plan_wanted = true; plan_rooms = 0; refusals = 0;
     if (!port_forget()) fputs("The saved Hub could not be deleted.\n", stderr);
     port_wipe(&saved, sizeof saved); hub.port = 0;
     port_key_free(key); key = NULL;
@@ -595,7 +598,7 @@ static void *worker(void *unused) {
     bool renewed = false;                               /* a new session did not help once already */
     for (;;) {
         if (asked_to_pair()) {
-            if (pair(&trust, &key)) { port_wipe(session, sizeof session); good_at = now_ms(); }
+            if (pair(&trust, &key)) { port_wipe(session, sizeof session); good_at = now_ms(); refusals = 0; }
             else if (!asked_to_pair()) rest(1 << 20);
             continue;
         }
@@ -615,7 +618,7 @@ static void *worker(void *unused) {
         pthread_mutex_lock(&lock);                      /* out of touch: nothing waits to be sent later */
         while (shared.commands) free(shared.command[--shared.commands]);
         pthread_mutex_unlock(&lock);
-        say_link(LINK_NO_HUB);
+        say_link(refusals == REFUSALS ? LINK_UNKNOWN : LINK_NO_HUB);
         if (now_ms() - good_at > FORGET_MS) { pthread_mutex_lock(&lock); clear_all(); shared.forget = shared.changed = true; pthread_mutex_unlock(&lock); plan_wanted = true; }
         rest(AGAIN_MS);
     }
