@@ -2,20 +2,34 @@
 //   node tests/live.cjs ["../Hub OS/Dev"] [folder for pictures]
 // What that Hub never does (gaps, silence) is in control.cjs, with the stand-in.
 const { assert, fs, path, wait, startHub, startPanel, enrol, runAll } = require('./rig.cjs'), keep = process.argv[3];
-const HALL = ['--tap', '295,200', '--wait', '900'], LIGHT = ['--tap', '686,454'];
+const HALL = ['--tap', '512,300', '--wait', '900'], LIGHT = ['--tap', '686,454'];
 const PLUS = ['--tap', '957,159'], BOILER_PLUS = ['--tap', '957,271'], SPARE_PLUS = ['--tap', '957,383'];   // a tile each: Radiator, Boiler, Spare boiler, then the light
 const see = (t) => ['--see', t], settle = ['--wait', '4500'];
 const light = 'device:hall-h1', radiator = 'device:kitchen-radiator';
 async function start(more, ...then) {
   const hub = await startHub(0, more), panel = startPanel(hub.port, ...then);
   panel.ended.catch(() => {});
-  await enrol(hub, panel);
+  await enrol(hub, panel, more.areaIds);
   const count = (start) => hub.seen.filter((r) => r.startsWith(start.replace(' ', ' /api/dinodia/panel/v1'))).length;
   return { hub, panel, set: (action, body) => hub.post('fixture', { action, ...body }), reads: () => count('GET /snapshot'), sent: () => count('POST /commands'), asked: () => count('GET /commands/'), signedIn: () => count('POST /session'),
     end: async () => { await panel.ended; await hub.stop(); } };
 }
 
+const floors = (...list) => ({ floors: list.map(([level, ...rooms]) => ({ level, areas: rooms.map(([name, x, y, width, height]) => ({ areaId: 'area:' + name, x, y, width, height })) })) });
 runAll({
+  async 'the saved floor plan is drawn, follows changes and never holds up control'() {
+    const { hub, panel, set, reads, end } = await start({ areaIds: ['area:hall', 'area:study'] }, ...see('[Ground floor Hallway 312x416] [1st floor Study'), ...settle, '--shot', 'SHOT', '--tap', '590,558', '--wait', '900', ...see('Study 440x440] [1st floor Hallway'), '--wait', '900', '--shot', 'AUTO',
+      ...see('[Ground floor Hallway'), ...see('[Other rooms Study'), '--wait', '300');
+    await panel.see('[Ground floor Hallway 312x416] [1st floor Study'); const { panels: [{ panelId }] } = await hub.post('panels', {}), plans = () => hub.seen.filter((r) => r.endsWith('/floorplan')).length;
+    for (let i = 0; i < 300 && !fs.existsSync(panel.shot); i++) await wait(50);
+    await wait(1500); const read = reads(), before = plans();
+    await set('floorplan', floors([0, ['study', 0, 0, 20, 20]], [1, ['hall', 0, 0, 20, 10]])); await panel.see('Study 440x440] [1st floor Hallway');
+    assert.equal(reads(), read, 'a new plan does not read the devices again'); assert.equal(plans(), before + 1);
+    for (let i = 0; i < 300 && !fs.existsSync(panel.auto); i++) await wait(50);
+    await set('floorplan', floors([0, ['hall', 0, 0, 20, 10]])); await panel.see('[Other rooms Study');
+    assert(panelId); await end();
+    if (keep) { fs.copyFileSync(panel.shot, path.join(keep, 'plan-a.bmp')); fs.copyFileSync(panel.auto, path.join(keep, 'plan-b.bmp')); }
+  },
   async 'changes arrive live; a light and a radiator are controlled'() {
     const { hub, panel, set, reads, sent, end } = await start({}, ...see('Hall light on 35%;'), ...see('Radiator 21.0 now 19.5;'), ...settle, ...HALL, ...see('Hall light on 80%;'), ...see('Radiator 21.0 now 20.1;'),
       ...PLUS, ...see('Radiator 21.5 now 20.1 waiting;'), ...see('Radiator 21.5 now 20.1;'), ...LIGHT, ...see('Hall light off waiting;'), ...see('Hall light off;'), '--wait', '600', '--shot', 'SHOT',

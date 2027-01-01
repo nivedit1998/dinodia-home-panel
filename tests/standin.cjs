@@ -15,7 +15,7 @@ module.exports = function standIn(options = {}) {
   const fresh = (s) => { s.observedAt = s.receivedAt = now(); s.validUntil = new Date(Date.now() + 420000).toISOString(); s.quality = 'fresh'; s.lastReported = { ...s.lastReported, value: s.value, observedAt: s.observedAt, receivedAt: s.receivedAt }; };
   data.states.forEach(fresh);
   const hub = {
-    errors: [], commands: [], asked: [], snapshots: 0, streams: 0, sessions: new Set(), mode: 'normal', silent: false,
+    errors: [], commands: [], asked: [], snapshots: 0, plans: 0, planFails: false, streams: 0, sessions: new Set(), mode: 'normal', silent: false,
     send(body, revision) { sequence++; const e = envelope(body, revision); log.push(e); for (const s of sockets) if (!hub.silent) s.send(JSON.stringify(e)); },
     report(deviceId, controlId, value, more = {}) {
       const s = data.states.find((x) => x.deviceId === deviceId && x.controlId === controlId);
@@ -41,9 +41,15 @@ module.exports = function standIn(options = {}) {
           const on = req.on.bind(req); on('data', () => {}); req.pause();
           return inner(req, res);
         }
-        const command = req.url === prefix + '/commands' && req.method === 'POST', ask = req.method === 'GET' && req.url.startsWith(prefix + '/commands/'), snap = req.url === prefix + '/snapshot';
-        if (!command && !ask && !snap) return inner(req, res);
+        const command = req.url === prefix + '/commands' && req.method === 'POST', ask = req.method === 'GET' && req.url.startsWith(prefix + '/commands/'), snap = req.url === prefix + '/snapshot', plan = req.url === prefix + '/floorplan';
+        if (!command && !ask && !snap && !plan) return inner(req, res);
         if (!known(req)) return no(res, 401, 'SIGN_IN_REQUIRED');
+        if (plan) {
+          hub.plans++;
+          if (hub.planFails) return no(res, 503, 'FLOORPLAN_UNAVAILABLE');
+          const areas = [{ areaId: 'area:hall', x: 0, y: 0, width: 12, height: 17 }, { areaId: 'area:study', x: 12, y: 0, width: 17, height: 17 }].filter((a) => rooms.includes(a.areaId));
+          return json(res, 200, { schemaVersion: 'dinodia.v1', homeId: home.homeId, panelId: hub.panelId, viewRevision: data.panel.viewRevision, revision: 1, floors: [{ level: 0, areas }] });
+        }
         if (snap) {
           while (!hub.panelId) await new Promise((r) => setTimeout(r, 10));      // the test learns it from the installer page
           data.panel.panelId = hub.panelId; hub.snapshots++;

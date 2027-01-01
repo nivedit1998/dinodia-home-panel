@@ -32,7 +32,40 @@ static char *example(const char *name) {
     return text;
 }
 
+static void plans(void) {
+    static home_t h;
+    strcpy(h.store.home_id, "home:a"); strcpy(h.store.panel_id, "panel:a"); h.store.view_revision = 3; h.store.loaded = true;
+    static const char *const id[] = { "area:a", "area:b", "area:c" };
+    for (int i = 0; i < 3; i++) { strcpy(h.store.area[i].id, id[i]); strcpy(h.store.area[i].name, id[i]); }
+    h.store.area_count = 3;
+#define PLAN(home, panel, view, floors) "{\"schemaVersion\":\"dinodia.v1\",\"homeId\":\"" home "\",\"panelId\":\"" panel "\",\"viewRevision\":" view ",\"revision\":1,\"floors\":[" floors "]}"
+#define ROOM(id, x, y, w, h) "{\"areaId\":\"" id "\",\"x\":" x ",\"y\":" y ",\"width\":" w ",\"height\":" h "}"
+#define FLOOR(level, rooms) "{\"level\":" level ",\"areas\":[" rooms "]}"
+    assert(home_plan(&h, PLAN("home:a", "panel:a", "3", FLOOR("1", ROOM("area:b", "0", "0", "10", "10")) "," FLOOR("0", ROOM("area:a", "5", "5", "20", "10")))));
+    assert(h.floor_count == 3 && !strcmp(h.floors[0].name, "Ground floor") && !strcmp(h.floors[1].name, "1st floor") && !strcmp(h.floors[2].name, "Other rooms"));
+    assert(!strcmp(h.floors[2].rooms[0].name, "area:c") && h.floors[0].rooms[0].shown && h.floors[0].wall_count == 4);
+    const floor_t *g = &h.floors[0];
+    assert(room_at(g, g->rooms[0].label.x, g->rooms[0].label.y) == 0);
+    uint32_t was = h.plan_id;
+    static const char *const bad[] = {
+        "", "{}", PLAN("home:b", "panel:a", "3", ""), PLAN("home:a", "panel:b", "3", ""), PLAN("home:a", "panel:a", "2", ""),
+        PLAN("home:a", "panel:a", "3", FLOOR("0", ROOM("area:private", "0", "0", "5", "5"))),
+        PLAN("home:a", "panel:a", "3", FLOOR("6", ROOM("area:a", "0", "0", "5", "5"))),
+        PLAN("home:a", "panel:a", "3", FLOOR("0", ROOM("area:a", "40", "0", "9", "5"))),
+        PLAN("home:a", "panel:a", "3", FLOOR("0", ROOM("area:a", "0", "0", "0", "5"))),
+        PLAN("home:a", "panel:a", "3", FLOOR("0", ROOM("area:a", "0", "0", "1.5", "5"))),
+        PLAN("home:a", "panel:a", "3", FLOOR("0", ROOM("area:a", "0", "0", "5", "5") "," ROOM("area:b", "4", "4", "5", "5"))),
+        PLAN("home:a", "panel:a", "3", FLOOR("0", ROOM("area:a", "0", "0", "5", "5")) "," FLOOR("1", ROOM("area:a", "0", "0", "5", "5"))),
+        PLAN("home:a", "panel:a", "3", FLOOR("0", "") "," FLOOR("0", "")) };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) assert(!home_plan(&h, bad[i]) && h.plan_id == was && h.floor_count == 3 && h.plan == PLAN_FAILED);
+    assert(!home_plan(&h, NULL) && h.plan_id == was);
+    assert(home_plan(&h, PLAN("home:a", "panel:a", "3", FLOOR("0", ROOM("area:a", "0", "0", "1", "64") "," ROOM("area:b", "1", "0", "47", "1") "," ROOM("area:c", "1", "1", "1", "1")))) && h.floor_count == 1);
+    home_forget(&h);
+    assert(!h.floor_count && !h.plan_id);
+}
+
 int main(int argc, char **argv) {
+    plans();
     home = sample_home();
     floor_t *ground = &home->floors[0], *first = &home->floors[1];
     /* ground: hall, living, kitchen, bathroom. first: four bedrooms, ensuite */

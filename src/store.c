@@ -277,7 +277,7 @@ bool store_event(store_t *s, const char *json) {
         int64_t now = when(text(root, "generatedAt"));
         if (now > s->now_ms) s->now_ms = now;
         if (text(data, "commandId")) read_result(s, data);
-        else if (same(text(data, "changed"), "floorplan")) ;                /* step 4 */
+        else if (same(text(data, "changed"), "floorplan")) s->needs_plan = true;
         else if (text(data, "quality")) { if (!read_state(s, data)) s->needs_snapshot = true; }
         else s->needs_snapshot = true;                 /* devices or controls changed */
     }

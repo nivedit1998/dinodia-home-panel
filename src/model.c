@@ -72,9 +72,7 @@ bool home_temperature(const home_t *home, float *average) {
     return n > 0;
 }
 bool home_empty(const home_t *home) {
-    for (int f = 0; f < home->floor_count; f++)
-        for (int r = 0; r < home->floors[f].room_count; r++) if (home->floors[f].rooms[r].shown) return false;
-    return true;
+    return !home->store.area_count;
 }
 
 /* ---- from the store to the rooms ---- */
@@ -186,7 +184,7 @@ static void add_device(home_t *home, room_t *room, int source) {
     }
 }
 
-static void arrange(home_t *home) {
+void home_arrange(home_t *home) {
     store_t *s = &home->store;
     uint32_t layout = 2166136261u;
     home->boiler_automatic = s->boiler_automatic;
@@ -222,29 +220,30 @@ static void arrange(home_t *home) {
 
 bool home_snapshot(home_t *home, const char *json) {
     if (!store_snapshot(&home->store, json)) return false;
-    arrange(home);
+    home_arrange(home);
     return true;
 }
 bool home_event(home_t *home, const char *json) {
     if (!store_event(&home->store, json)) return false;
-    arrange(home);
+    home_arrange(home);
     return true;
 }
-void home_result(home_t *home, const char *json) { store_result(&home->store, json); arrange(home); }
+void home_result(home_t *home, const char *json) { store_result(&home->store, json); home_arrange(home); }
 bool home_names(home_t *home, const char *json) {
     if (!store_names(&home->store, json)) return false;
-    arrange(home);
+    home_arrange(home);
     return true;
 }
 void home_forget(home_t *home) {
     bool (*send)(const char *) = home->store.send;
     memset(&home->store, 0, sizeof home->store);
     home->store.send = send;
-    arrange(home);
+    home_plan_forget(home);
+    home_arrange(home);
 }
 bool home_tick(home_t *home, int ms) {
     if (!store_tick(&home->store, ms)) return false;
-    arrange(home);
+    home_arrange(home);
     return true;
 }
 
@@ -259,7 +258,7 @@ const stored_device_t *device_data(const home_t *home, const device_t *d) { retu
 bool device_locked(const device_t *d) { return d->automatic; }
 static bool send(home_t *home, int source, int slot, double value) {
     bool ok = store_command(&home->store, &home->store.device[source], slot, value);
-    arrange(home);
+    home_arrange(home);
     return ok;
 }
 

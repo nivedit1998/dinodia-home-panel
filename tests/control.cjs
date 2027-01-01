@@ -60,6 +60,14 @@ runAll({
     await end();
     if (keep) fs.copyFileSync(panel.shot, path.join(keep, 'room-gone.bmp'));
   },
+  async 'without a floor plan the rooms still work'() {
+    const hub = standIn(); hub.planFails = true;
+    const box = await startHub(0, hub), panel = startPanel(box.port, ...see('[Other rooms'), ...settle, '--shot', 'SHOT', '--tap', '300,290', '--wait', '900', ...LIGHT, ...see('Hall light off;'), '--wait', '300');
+    panel.ended.catch(() => {}); await enrol(box, panel);
+    for (let i = 0; i < 200 && !hub.panelId; i++) { hub.panelId = (await box.post('panels', {})).panels[0]?.panelId; await wait(20); }
+    await panel.ended; await box.stop(); assert.deepEqual(hub.errors, []); assert.equal(hub.commands.length, 1); assert(hub.plans <= 2, 'asks again only now and then');
+    if (keep) fs.copyFileSync(panel.shot, path.join(keep, 'plan-none.bmp'));
+  },
   async 'a Hub that goes quiet stops the controls, and nothing is sent later'() {
     const { hub, panel, end } = await start(...see('Hall light on 35%;'), ...settle, ...HALL, ...see('lost'), ...LIGHT, '--wait', '500', ...see('live | Entrance: Hall light on 35%;'), '--wait', '1500');
     await panel.see('Hall light on 35%;'); await wait(300); hub.pause();

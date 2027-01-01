@@ -1,17 +1,19 @@
 /* Home screen: header, floor plan, floor switcher, idle clock. */
 #include <stdio.h>
+#include <string.h>
 #include "ui_int.h"
-#define SEG_W 156
 #define TICK_MS 50
 
 static home_t *home;
-static lv_obj_t *page, *clock_text, *bulbs, *bulb_icon, *inside, *seg, *pill, *seg_text[4], *idle, *idle_clock, *idle_info;
-static int floor_i, hour = 9, minute = 41, idle_seconds = 60;
+static lv_obj_t *page, *clock_text, *bulbs, *bulb_icon, *inside, *seg, *pill, *seg_text[MAX_FLOORS], *idle, *idle_clock, *idle_info;
+static int seg_w = 156, floor_i, hour = 9, minute = 41, idle_seconds = 60;
 static bool idle_on, ready;
+static uint32_t plan_id;
+static const char *shown_floor = "";       /* names are constants */
 
 static void seg_move(int ms) {
-    w_anim(pill, ax_x, lv_obj_get_x(pill), 4 + floor_i * SEG_W, ms, 0, NULL);
-    for (int i = 0; i < home->floor_count && i < 4; i++)
+    w_anim(pill, ax_x, lv_obj_get_x(pill), 4 + floor_i * seg_w, ms, 0, NULL);
+    for (int i = 0; i < home->floor_count; i++)
         lv_obj_set_style_text_color(seg_text[i], lv_color_hex(i == floor_i ? C_TEXT : C_MUTED), 0);
 }
 static void seg_center(bool open) {
@@ -31,11 +33,44 @@ static void on_floor(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     if (i == floor_i) return;
     sheet_close();
-    floor_i = i;
+    floor_i = i; shown_floor = home->floors[i].name;
     seg_move(220);
     plan_floor(i, true);
 }
 static void on_gear(lv_event_t *e) { (void)e; plan_select(-1); plan_zoom(true); seg_center(true); status_center(true); sheet_settings(); }
+
+/* one button for each floor; short names once they would not fit */
+static void floors_build(void) {
+    int n = home->floor_count;
+    lv_obj_clean(seg);
+    lv_anim_delete(seg, NULL);
+    seg_w = n > 3 ? 600 / n : 156;
+    lv_obj_set_width(seg, n * seg_w + 8);
+    lv_obj_set_x(seg, (PANEL_W - n * seg_w - 8) / 2);
+    pill = w_box(seg, 4, 4, seg_w, 44, C_KEY, 22);
+    for (int i = 0; i < n; i++) {
+        lv_obj_t *b = w_box(seg, 4 + i * seg_w, 0, seg_w, 52, 0, 0);
+        lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+        char name[24];
+        snprintf(name, sizeof name, "%s", home->floors[i].name);
+        char *end = strchr(name, ' ');
+        if (n > 3 && end) *end = 0;                     /* Ground, 1st, Other */
+        seg_text[i] = w_text(b, name, n > 5 ? &inter_15 : &inter_18, C_MUTED);
+        lv_obj_center(seg_text[i]);
+        w_tap(b, on_floor, (void *)(intptr_t)i);
+    }
+    if (n) seg_move(1);
+    w_show(seg, n > 1);
+}
+/* stay on the floor with the same name, if the new plan has it */
+static void new_plan(void) {
+    plan_id = home->plan_id;
+    sheet_close();
+    floor_i = 0;
+    for (int i = 0; i < home->floor_count; i++) if (!strcmp(home->floors[i].name, shown_floor)) floor_i = i;
+    floors_build();
+    plan_replaced(floor_i);
+}
 
 static void show_time(void) {
     char t[8];
@@ -107,6 +142,7 @@ void ui_set_time(int h, int m) {
 void ui_set_idle_seconds(int s) { idle_seconds = s; }
 void ui_hub_changed(void) {
     static uint32_t layout;
+    if (plan_id != home->plan_id) { new_plan(); layout = home->layout; }
     if (layout && layout != home->layout) sheet_rebuild();
     layout = home->layout;
     sheet_sync(); plan_refresh(); idle_text(); summary();
@@ -144,18 +180,9 @@ void ui_init(home_t *h, bool setup, void (*backlight)(int)) {
     lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), lv_color_hex(C_MUTED), 0);
     w_tap(gear, on_gear, NULL);
 
-    int w = home->floor_count * SEG_W + 8;
-    seg = w_box(page, (PANEL_W - w) / 2, 532, w, 52, C_CARD, 26);
-    pill = w_box(seg, 4, 4, SEG_W, 44, C_KEY, 22);
-    for (int i = 0; i < home->floor_count && i < 4; i++) {
-        lv_obj_t *b = w_box(seg, 4 + i * SEG_W, 0, SEG_W, 52, 0, 0);
-        lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
-        seg_text[i] = w_text(b, home->floors[i].name, &inter_18, C_MUTED);
-        lv_obj_center(seg_text[i]);
-        w_tap(b, on_floor, (void *)(intptr_t)i);
-    }
-    seg_move(1);
-    if (home->floor_count < 2) lv_obj_add_flag(seg, LV_OBJ_FLAG_HIDDEN);
+    seg = w_box(page, 0, 532, 0, 52, C_CARD, 26);
+    plan_id = home->plan_id;
+    floors_build();
     status_create(page, screen, home, home_ready, set_up);
     sheet_create(page, home, closed, backlight);
 

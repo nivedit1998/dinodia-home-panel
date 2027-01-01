@@ -12,6 +12,9 @@
 #define MAX_TILES 8
 #define MAX_HEAT 3
 
+#define MAX_FLOORS 8
+#define PLAN_W 968                  /* the space a floor is drawn in */
+#define PLAN_H 452
 typedef struct { int x, y, w, h; } rect_t;
 typedef struct { int x, y; } point_t;
 typedef struct { int hx, hy, r, from, to; } door_t;   /* hinge, width, arc in degrees clockwise from east */
@@ -84,6 +87,7 @@ typedef struct {
     int update;                /* new software: NONE, or 0 to 100 */
     plan_state_t plan;         /* fetching the floor plan again */
     floor_t *floors; int floor_count;
+    uint32_t plan_id;          /* changes when the saved floor plan does; 0 while there is none */
     bool hub_connected;
     bool boiler_automatic;     /* the Hub runs the boiler from radiator demand */
     uint32_t layout;           /* changes when rooms or devices come or go */
@@ -110,6 +114,9 @@ bool home_event(home_t *home, const char *json);
 void home_result(home_t *home, const char *json);
 bool home_names(home_t *home, const char *json);
 bool home_tick(home_t *home, int ms);
+bool home_plan(home_t *home, const char *json);              /* GET /floorplan; NULL if it could not be read */
+void home_plan_forget(home_t *home);
+void home_arrange(home_t *home);                             /* fill the rooms from the store */
 void home_forget(home_t *home);                              /* back to an empty panel */
 
 bool room_light_on(const room_t *room);

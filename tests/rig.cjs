@@ -42,7 +42,7 @@ async function readQr(file) {
   assert(text?.length === 86, 'the QR on the panel can be read');
   return text;
 }
-const enrol = async (hub, panel) => { const qr = await readQr(panel.photo); await hub.post('enrol', { qr, name: 'Hall panel', areaIds: ['area:hall'] }); return qr; };
+const enrol = async (hub, panel, areaIds = ['area:hall']) => { const qr = await readQr(panel.photo); await hub.post('enrol', { qr, name: 'Hall panel', areaIds }); return qr; };
 const confirms = (hub) => hub.seen.filter((r) => r.endsWith('/confirm')).length;
 
 async function runAll(tests) {                          // separate Hubs and ports, so they can run side by side

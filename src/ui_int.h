@@ -98,6 +98,7 @@ lv_obj_t *plan_create(lv_obj_t *parent, home_t *home, void (*on_room)(int room))
 void plan_select(int room);                    /* -1 clears and zooms back out */
 void plan_zoom(bool beside_sheet);
 void plan_floor(int floor, bool animate);
+void plan_replaced(int floor);                  /* the saved plan changed */
 void plan_refresh(void);
 void plan_reveal(void);
 

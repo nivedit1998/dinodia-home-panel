@@ -141,7 +141,7 @@ The panel signs the parts `dinodia-panel-session-v1`, `hubId`, `installationId`,
 
 ## Floor plan
 
-`{ schemaVersion, homeId, panelId, viewRevision, revision, floors: [{ level, areas: [{ areaId, x, y, width, height }] }] }`, on the Platform's 48 x 64 grid. Only chosen rooms, and only floors that hold one. The `ETag` covers Home, panel, plan revision and `viewRevision`; `If-None-Match` returns 304 only on an exact match, after access is checked. It drops a saved plan whose Home or panel differs, and never draws a room missing from the latest snapshot. It asks only at start-up, on "Refresh floor plan", or after `changed: floorplan`.
+`{ schemaVersion, homeId, panelId, viewRevision, revision, floors: [{ level, areas: [{ areaId, x, y, width, height }] }] }`, on the Platform's 48 x 64 grid. Only chosen rooms, and only floors that hold one. The `ETag` covers Home, panel, plan revision and `viewRevision`; `If-None-Match` returns 304 only on an exact match, after access is checked. It drops a saved plan whose Home or panel differs, and never draws a room missing from the latest snapshot. It asks only at start-up, when the chosen rooms in a new snapshot differ, on "Refresh floor plan", or after `changed: floorplan`; after a failure, every 30 seconds. The Hub always answers from its own copy, so none of this causes a cloud call. A chosen room the plan does not place is shown on a page called "Other rooms", so a missing plan never stops control. The panel keeps the plan in memory only and does not need `If-None-Match`.
 
 ## Must be tested before a real home
 

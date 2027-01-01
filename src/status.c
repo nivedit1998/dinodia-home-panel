@@ -18,7 +18,7 @@ static kind_t wanted(void) {
     if (home->update == 100) return UPDATED;
     if (home->update != NONE) return UPDATING;
     if (!home->store.loaded) return home->link == LINK_NO_WIFI ? NO_WIFI : home->link == LINK_NO_HUB ? NO_HUB : STARTING;
-    return home_empty(home) ? NO_ROOMS : NOTHING;
+    return home_empty(home) ? NO_ROOMS : !home->floor_count ? STARTING : NOTHING;
 }
 static void on_try(lv_event_t *e) { (void)e; panel_ask(ASK_RECONNECT); status_sync(); }
 static void on_wifi(lv_event_t *e) { (void)e; setup_cb(true); }

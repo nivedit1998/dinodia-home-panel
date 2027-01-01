@@ -21,7 +21,8 @@
 #include "link.h"
 #include "port_mac.h"
 
-home_t *test_home(void);
+/* the rooms, floor plan, names and devices all come from the test Hub */
+static home_t test_home = { .name = "Test home", .wifi = "Home Wi-Fi", .version = "Simulator", .update = NONE, .link = LINK_JOINING, .plan = PLAN_LOADING };
 static bool live;                               /* a real connection to the test Hub */
 static home_t *shown_home;
 void panel_ask(ask_t what) { if (live) link_ask(what); else hub_ask(what); }
@@ -114,6 +115,11 @@ static const char *words(void) {
             n += snprintf(t + n, sizeof t - (size_t)n, " %s %.1f now %.1f%s%s%s%s;", h->name, (double)h->target, (double)h->temp, h->offline ? " offline" : "", h->automatic ? " automatic" : "", h->pending ? " waiting" : "", h->failed ? " failed" : "");
         }
     }
+    for (int f = 0; f < shown_home->floor_count; f++) {
+        n += snprintf(t + n, sizeof t - (size_t)n, " [%s", shown_home->floors[f].name);
+        for (int i = 0; i < shown_home->floors[f].room_count; i++) { const room_t *r = &shown_home->floors[f].rooms[i]; n += snprintf(t + n, sizeof t - (size_t)n, " %s %dx%d", r->name, r->area[0].w, r->area[0].h); }
+        n += snprintf(t + n, sizeof t - (size_t)n, "]");
+    }
     return t;
 }
 static int script(int argc, char **argv) {
@@ -201,7 +207,7 @@ int main(int argc, char **argv) {
     int port = 0;
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--test-hub")) port = i + 1 < argc && atoi(argv[i + 1]) ? atoi(argv[i + 1]) : 8449;
     live = port > 0;
-    home_t *home = shown_home = live ? test_home() : sample_home();
+    home_t *home = shown_home = live ? &test_home : sample_home();
     const char *sample = SAMPLE_DIR;           /* --all-types adds one of every other device kind */
     for (int i = 1; i < argc; i++) if (!strcmp(argv[i], "--all-types")) sample = SAMPLE_DIR "/all-types";
     if (live) { home_forget(home); port_hub(port); if (!link_start()) return 1; }

@@ -102,6 +102,8 @@ Every device the Hub sends is shown, with the tenant app's picture for it: light
 
 As in the tenant app, every device has its own tile. A radiator or boiler tile shows its reading and target with − and +; tapping it opens its own dial. There are no tabs.
 
+With a Hub, the floor plan is the Home's saved one: its rooms, drawn with walls, one page for each floor. Saved plans hold no doors, windows or furniture; only the sample home has those. Rooms without a saved place are on a page called "Other rooms".
+
 Under automatic boiler control the Hub sets the boiler from radiator demand and undoes manual changes, so the panel locks that boiler (any control marked `automatic_heating`) and shows On or Off. Any other boiler stays adjustable. Run `await post('fixture', { action: 'automatic', enabled: true })` in the installer page's console to see it with the test Hub.
 
 Room and device names come from the Hub, which already receives them from the Platform (`overrideName`, then `customerLabel`, then the original name). The panel has no account login. Bundled letters are basic Latin only; accented names need a larger font set before real homes.

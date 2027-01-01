@@ -5,7 +5,7 @@ const { assert, fs, path, https, wait, folder, startHub, startPanel, enrol, conf
 
 const tests = {
   async 'pairs by QR, shows its room, and is wiped when removed'() {
-    const hub = await startHub(), panel = startPanel(hub.port, '--until', 'live', '--wait', '4500', '--tap', '295,200', '--wait', '900', '--shot', 'SHOT', '--until', 'removed', '--wait', '600');
+    const hub = await startHub(), panel = startPanel(hub.port, '--until', 'live', '--wait', '4500', '--tap', '512,300', '--wait', '900', '--shot', 'SHOT', '--until', 'removed', '--wait', '600');
     const qr = await enrol(hub, panel);
     for (let i = 0; i < 300 && !fs.existsSync(panel.shot); i++) await wait(100);
     const { panels } = await hub.post('panels', {});

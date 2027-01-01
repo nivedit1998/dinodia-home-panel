@@ -14,9 +14,11 @@
 #define RENEW_MS (9 * 60 * 1000)        /* sign in again before the Hub's 10 minutes are up */
 #define MAX_COMMANDS 8
 #define MAX_MESSAGES 256
+#define PLAN_AGAIN_MS 30000             /* after a floor plan could not be read */
 #define FORGET_MS (24LL * 3600 * 1000)
 #define SMALL 4096
 #define LARGE (512 * 1024)
+#define PLAN_LARGE (32 * 1024)
 
 /* ---- encoding ---- */
 static const char b64_url[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -216,12 +218,13 @@ static struct {
     link_t link;
     char home_id[ID_SIZE], panel_id[ID_SIZE];
     bool removed, forget, changed;
-    struct { enum { SNAPSHOT, EVENT, RESULT } kind; char *json; } message[MAX_MESSAGES];     /* for the screens, in order */
+    struct { enum { SNAPSHOT, EVENT, RESULT, PLAN, NO_PLAN } kind; char *json; } message[MAX_MESSAGES];     /* for the screens, in order */
     int messages;
     char *command[MAX_COMMANDS];                        /* from the screens, not sent yet */
     int commands;
     char question[MAX_COMMANDS][40];                    /* outcomes to ask for, once each */
     int questions;
+    bool replan, plan_bad, plan_asked;                  /* read the floor plan now; later; someone is waiting for it */
     bool resnap, refused;                               /* the screens need a snapshot; they could not use the last one */
 } shared = { .link = LINK_JOINING };
 
@@ -253,7 +256,7 @@ static void say_link(link_t link) {
 static void clear_all(void) {                           /* with the lock */
     while (shared.messages) free(shared.message[--shared.messages].json);
     while (shared.commands) free(shared.command[--shared.commands]);
-    shared.questions = 0; shared.resnap = shared.refused = false;
+    shared.questions = 0; shared.resnap = shared.refused = shared.replan = shared.plan_bad = shared.plan_asked = false;
 }
 static void hand_over(int kind, char *json) {           /* takes the text */
     pthread_mutex_lock(&lock);
@@ -434,7 +437,25 @@ static void ask_outcomes(void) {
     }
     port_close(c);
 }
+/* From the Hub's own copy: this never causes a cloud call. */
+static bool plan_wanted = true;
+static int64_t plan_tried;
+static uint32_t plan_rooms;                             /* the rooms it was last read for */
+static void read_plan(port_conn_t *c) {
+    char *reply = NULL;
+    int status = port_request(c, "GET", ROUTE "/floorplan", session, NULL, PLAN_LARGE, &reply);
+    plan_wanted = status != 200; plan_tried = now_ms();
+    if (status == 200) hand_over(PLAN, reply);
+    else { free(reply); hand_over(NO_PLAN, strdup("")); }
+}
+static uint32_t rooms_of(const cJSON *snapshot) {
+    uint32_t h = 2166136261u;
+    const cJSON *a;
+    cJSON_ArrayForEach(a, get(get(snapshot, "data"), "areas")) for (const char *p = text(a, "id"); p && *p; p++) h = (h ^ (unsigned char)*p) * 16777619u;
+    return h;
+}
 static void removed_here(void) {
+    plan_wanted = true; plan_rooms = 0;
     port_key_free(key); key = NULL;
     port_wipe(&trust, sizeof trust); port_wipe(session, sizeof session);
     pthread_mutex_lock(&lock);
@@ -454,8 +475,7 @@ static visit_t visit(port_conn_t **feed) {
         session_at = now_ms();
     }
     int status = port_request(c, "GET", ROUTE "/snapshot", session, NULL, LARGE, &reply);
-    port_close(c);
-    if (status != 200) { free(reply); return status == 401 ? SESSION_OVER : FAILED; }
+    if (status != 200) { port_close(c); free(reply); return status == 401 ? SESSION_OVER : FAILED; }
     cJSON *j = cJSON_Parse(reply);
     const char *stream = text(j, "streamId");
     const cJSON *after = get(j, "sequence");
@@ -463,10 +483,17 @@ static visit_t visit(port_conn_t **feed) {
     int n = snprintf(path, sizeof path, ROUTE "/events?stream=");
     for (const char *p = stream; ok && *p; p++) n += snprintf(path + n, sizeof path - (size_t)n, strchr("-_.", *p) || (*p >= '0' && *p <= '9') || ((*p | 32) >= 'a' && (*p | 32) <= 'z') ? "%c" : "%%%02X", (unsigned char)*p);
     if (ok) snprintf(path + n, sizeof path - (size_t)n, "&after=%.0f", after->valuedouble);
+    uint32_t rooms = rooms_of(j);
     cJSON_Delete(j);
-    if (!ok) { free(reply); return FAILED; }
-    pthread_mutex_lock(&lock); shared.resnap = shared.refused = false; pthread_mutex_unlock(&lock);
+    if (!ok) { port_close(c); free(reply); return FAILED; }
+    pthread_mutex_lock(&lock);
+    bool replan = shared.replan;
+    plan_wanted |= shared.plan_bad;
+    shared.resnap = shared.refused = shared.replan = shared.plan_bad = false;
+    pthread_mutex_unlock(&lock);
     hand_over(SNAPSHOT, reply);
+    if (plan_wanted || replan || rooms != plan_rooms) { plan_rooms = rooms; read_plan(c); }
+    port_close(c);
     c = pinned(&trust);
     if (!c) return FAILED;
     status = events_open(c, path, session);
@@ -485,13 +512,21 @@ static visit_t follow(port_conn_t *feed) {
         if (f == FEED_TEXT) hand_over(EVENT, event);
         pthread_mutex_lock(&lock);
         bool stop = shared.pair, again = shared.resnap, refused = shared.refused, work = shared.commands, ask = shared.questions;
-        shared.hurry = false;
+        bool replan = shared.replan;
+        plan_wanted |= replan || shared.plan_bad;
+        shared.hurry = shared.replan = shared.plan_bad = false;
         pthread_mutex_unlock(&lock);
         if (stop) return AGAIN;
         if (refused) return FAILED;
         if (again) return AGAIN;
         if (work && !send_commands()) return AGAIN;
         if (ask) ask_outcomes();
+        if (plan_wanted && (replan || t - plan_tried > PLAN_AGAIN_MS)) {
+            port_conn_t *c = pinned(&trust);
+            plan_tried = now_ms();
+            if (c) read_plan(c); else hand_over(NO_PLAN, strdup(""));
+            port_close(c);
+        }
         if (!work && t - session_at > RENEW_MS) return SESSION_OVER;
         t = now_ms();
         if (f == FEED_TEXT || events_heard()) heard = pinged = good_at = t;
@@ -525,7 +560,7 @@ static void *worker(void *unused) {
         while (shared.commands) free(shared.command[--shared.commands]);
         pthread_mutex_unlock(&lock);
         say_link(LINK_NO_HUB);
-        if (now_ms() - good_at > FORGET_MS) { pthread_mutex_lock(&lock); clear_all(); shared.forget = shared.changed = true; pthread_mutex_unlock(&lock); }
+        if (now_ms() - good_at > FORGET_MS) { pthread_mutex_lock(&lock); clear_all(); shared.forget = shared.changed = true; pthread_mutex_unlock(&lock); plan_wanted = true; }
         rest(AGAIN_MS);
     }
     return NULL;
@@ -552,20 +587,26 @@ bool link_poll(home_t *home) {
     char home_id[ID_SIZE], panel_id[ID_SIZE];
     strcpy(home_id, shared.home_id); strcpy(panel_id, shared.panel_id);
     for (int i = 0; i < count; i++) { in[i].kind = shared.message[i].kind; in[i].json = shared.message[i].json; }
-    shared.messages = 0; shared.changed = shared.forget = false;
+    if (shared.plan_asked) home->plan = PLAN_LOADING;
+    shared.messages = 0; shared.changed = shared.forget = shared.plan_asked = false;
     pthread_mutex_unlock(&lock);
     if (!changed) return false;
     if (forget) home_forget(home);
     home->removed = removed;
     home->store.send = queue_command;
     store_expect(&home->store, home_id, panel_id);
+    bool plan_bad = false;
     for (int i = 0; i < count; i++) {
-        if (in[i].kind == SNAPSHOT) { refused = !home_snapshot(home, in[i].json); fresh = !refused; }
+        if (in[i].kind == PLAN) plan_bad = !home_plan(home, in[i].json);
+        else if (in[i].kind == NO_PLAN) home_plan(home, NULL);
+        else if (in[i].kind == SNAPSHOT) { refused = !home_snapshot(home, in[i].json); fresh = !refused; }
         else if (in[i].kind == EVENT) home_event(home, in[i].json);
         else home_result(home, in[i].json);
         free(in[i].json);
     }
     pthread_mutex_lock(&lock);
+    shared.plan_bad |= plan_bad;
+    shared.replan |= home->store.needs_plan; home->store.needs_plan = false;
     if (refused) shared.refused = true;                 /* not this Home or panel, or damaged */
     else if (home->store.needs_snapshot) shared.resnap = true;
     if (fresh) {                                        /* ask what became of commands already sent */
@@ -586,6 +627,7 @@ void link_ask(ask_t what) {
     pthread_mutex_lock(&lock);
     if (what == ASK_PAIR) { shared.pair = true; shared.pairing = (pairing_t){ .state = PAIR_FINDING }; }
     else if (what == ASK_RECONNECT) { shared.hurry = true; shared.link = LINK_JOINING; shared.changed = true; }
+    else if (what == ASK_FLOOR_PLAN && shared.link == LINK_LIVE) shared.replan = shared.plan_asked = shared.changed = true;
     pthread_cond_signal(&nudge);
     pthread_mutex_unlock(&lock);
 }

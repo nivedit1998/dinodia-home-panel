@@ -5,7 +5,7 @@
 #include "ui_int.h"
 
 #define VIEW_Y 64
-#define VIEW_H 452
+#define VIEW_H PLAN_H
 #define OPEN_W 624              /* width left beside the sheet */
 #define ZOOM 1000
 
@@ -16,24 +16,24 @@ static int floor_i, next_floor, selected = -1, highlighted = -1;
 static int zoom, glow, shade = 100, slide;     /* animated: 0 to ZOOM, 0 to 100, 0 to 100, px */
 static float scale;
 /* What each room last showed. A room is redrawn only when this changes, and only that room. */
-#define MAX_FLOORS 4
-#define MAX_ROOMS 24
+#define MAX_ROOMS MAX_AREAS
 typedef struct { uint32_t seen; int glow, to, warm, appear; } cell_t;   /* glow 0 to 28, appear 0 to 100 */
 static cell_t cells[MAX_FLOORS][MAX_ROOMS];
 static int veil = 100;          /* the room being drawn may still be arriving */
 static bool changing;           /* between floors: taps would land on the wrong one */
 static int ox, oy;
 
-static const floor_t *cur(void) { return &home->floors[floor_i]; }
+static const floor_t none;
+static const floor_t *cur(void) { return floor_i < home->floor_count ? &home->floors[floor_i] : &none; }
 static void measure(void) {
-    int w = 0, h = 0;
+    int w = 1, h = 1;
     const floor_t *f = cur();
     for (int i = 0; i < f->wall_count; i++) {
         rect_t q = f->walls[i];
         if (q.x + q.w > w) w = q.x + q.w;
         if (q.y + q.h > h) h = q.y + q.h;
     }
-    float wide = (float)(PANEL_W - 56) / w, tall = (float)VIEW_H / h, small = (float)(OPEN_W - 32) / w;
+    float wide = (float)PLAN_W / w, tall = (float)VIEW_H / h, small = (float)(OPEN_W - 32) / w;
     if (wide > tall) wide = tall;
     if (small > wide) small = wide;
     float t = (float)zoom / ZOOM;
@@ -179,16 +179,19 @@ static void draw(lv_event_t *e) {
         const room_t *r = &f->rooms[i];
         if (!r->shown || cells[floor_i][i].appear < 5) continue;
         veil = cells[floor_i][i].appear;
-        int cx = sx(r->label.x), cy = sy(r->label.y) - 6;
-        const heat_t *h = room_heat(r);
+        int cx = sx(r->label.x), cy = sy(r->label.y) - 6, tall = (int)(r->area[0].h * scale);     /* a low room shows less */
+        const heat_t *h = tall > 56 ? room_heat(r) : NULL;
         if (h && h->has_temp) {
             char t[16];
             snprintf(t, sizeof t, "%.1f°", (double)h->temp);
             label(l, cx, cy - (small ? 26 : 30), t, small ? &inter_18b : &inter_26b, heat_stale(home, h) ? C_MUTED : room_calling(r) ? C_ORANGE : C_TEXT);
         } else cy -= 14;
         char name[NAME_MAX_BYTES];
-        fit(name, r->name, small ? &inter_15 : &inter_18, room_width(r));
-        label(l, cx, cy + (small ? -4 : 2), name, small ? &inter_15 : &inter_18, 0xC7C7CC);
+        int room_for = room_width(r);
+        const lv_font_t *font = small || lv_text_get_width(r->name, (uint32_t)strlen(r->name), &inter_18, 0) > room_for ? &inter_15 : &inter_18;
+        fit(name, r->name, font, room_for);
+        label(l, cx, cy + (small ? -4 : 2), name, font, 0xC7C7CC);
+        if (tall < 88) continue;
         bool bulb = room_light_on(r), flame = room_boiler_on(r);
         int iy = cy + (small ? 14 : 26);
         if (bulb) label(l, cx - (flame ? 14 : 0), iy, I_BULB_ON, &icons_22, home->hub_connected ? C_YELLOW : C_MUTED);
@@ -277,6 +280,18 @@ void plan_floor(int floor, bool animate) {
     next_floor = floor;
     changing = true;
     w_anim(plan, ax_shade, shade, 0, 110, 0, faded_out);
+}
+/* a different plan: nothing on the old one may still be moving */
+void plan_replaced(int floor) {
+    lv_anim_delete(plan, NULL);
+    for (int i = 0; i < MAX_FLOORS * MAX_ROOMS; i++) {
+        lv_anim_delete(&(&cells[0][0])[i], NULL);
+        (&cells[0][0])[i] = (cell_t){ .warm = 50, .appear = 100 };
+    }
+    floor_i = next_floor = floor; highlighted = selected = -1;
+    zoom = glow = slide = 0; shade = 100; changing = false;
+    plan_refresh();
+    lv_obj_invalidate(plan);
 }
 /* the walls first, then the rooms one after another */
 void plan_reveal(void) {
