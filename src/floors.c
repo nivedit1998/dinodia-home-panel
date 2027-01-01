@@ -4,7 +4,7 @@
 #include <string.h>
 #include "model.h"
 #include "cJSON.h"
-#define WALL 10
+#define WALL 6
 #define COLUMNS 48
 #define ROWS 64
 #define OTHER 6                 /* after the 5th floor: rooms with no saved place */

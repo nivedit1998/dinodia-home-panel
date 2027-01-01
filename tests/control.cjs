@@ -2,7 +2,7 @@
 //   node tests/control.cjs ["../Hub OS/Dev"] [folder for pictures]
 const { assert, fs, path, wait, startHub, startPanel, enrol, runAll } = require('./rig.cjs'), standIn = require('./standin.cjs'), keep = process.argv[3];
 const HALL = ['--tap', '295,200', '--wait', '900'], STUDY = ['--tap', '660,400', '--wait', '900'], CLOSE = ['--tap', '987,97', '--wait', '900'];
-const LIGHT = ['--tap', '957,161'], PLUS = ['--tap', '918,259'];
+const LIGHT = ['--tap', '710,170'], PLUS = ['--tap', '968,216'];
 const see = (t) => ['--see', t], settle = ['--wait', '4500'];          // past the "Connected" page
 async function start(...then) {
   const hub = standIn(), box = await startHub(0, hub), panel = startPanel(box.port, ...then);
@@ -80,7 +80,7 @@ runAll({
     await end(); assert.equal(hub.commands.length, 0);
   },
   async 'a boiler by hand, then automatic: only that one is locked'() {
-    const first = 'device:kitchen-k2', second = 'device:kitchen-k3', BOILER = ['--tap', '760,327', '--wait', '900'], DIAL_PLUS = ['--tap', '969,312'], BACK = ['--tap', '686,97', '--wait', '900'], OTHER_PLUS = ['--tap', '918,551'];
+    const first = 'device:kitchen-k2', second = 'device:kitchen-k3', BOILER = ['--tap', '800,290', '--wait', '900'], DIAL_PLUS = ['--tap', '965,387'], BACK = ['--tap', '686,97', '--wait', '900'], OTHER_PLUS = ['--tap', '968,480'];
     const target = (d, id) => d.devices.find((x) => x.id === id).controls.find((c) => c.controlId === 'control:target');
     const manual = (c) => { Object.assign(c, { writable: true, automatable: true, interactionKind: 'thermostat', idempotency: 'set_value', confirmationPolicy: 'matching_observation' }); delete c.unsupportedReason; };
     const automatic = (c) => Object.assign(c, { writable: false, automatable: false, interactionKind: 'read_only', idempotency: 'none', confirmationPolicy: 'none', unsupportedReason: 'automatic_heating' });

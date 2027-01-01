@@ -26,7 +26,7 @@ bool heat_calling(const heat_t *h) {
     if (h->demand != NONE && !h->pending) return h->demand;
     return h->has_temp && h->has_target && h->target > h->temp + 0.2f;
 }
-bool heat_stale(const home_t *home, const heat_t *h) { return !home->hub_connected || h->offline || (!h->fresh && h->reading_age); }   /* some makes never say when */
+bool heat_stale(const home_t *home, const heat_t *h) { return !home->hub_connected || h->offline || (!h->fresh && h->reading_age >= OLD_MINUTES); }   /* some makes never say when */
 bool heat_locked(const heat_t *h) { return h->automatic; }
 static bool any_calling(const room_t *room, heat_kind_t kind) {
     for (int i = 0; i < room->heat_count; i++) if (room->heat[i].kind == kind && heat_calling(&room->heat[i])) return true;
@@ -272,6 +272,17 @@ static bool send(home_t *home, int source, int slot, double value) {
 bool set_power(home_t *home, room_t *room, int i, bool on) {
     device_t *d = allowed(home, room, i);
     return d && d->has_power && !device_locked(d) && send(home, d->source, ROLE_POWER, on);
+}
+bool room_has_light(const room_t *room) {
+    for (int i = 0; i < room->device_count; i++) if (room->devices[i].kind <= DEVICE_LAMP && room->devices[i].has_power && !room->devices[i].offline) return true;
+    return false;
+}
+/* only those that are not already so */
+bool set_lights(home_t *home, room_t *room, bool on) {
+    bool any = false;
+    for (int i = 0; i < room->device_count; i++)
+        if (room->devices[i].kind <= DEVICE_LAMP && room->devices[i].has_power && room->devices[i].on != on) any |= set_power(home, room, i, on);
+    return any;
 }
 bool set_level(home_t *home, room_t *room, int i, int level) {
     device_t *d = allowed(home, room, i);

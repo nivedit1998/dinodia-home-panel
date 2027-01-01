@@ -17,11 +17,12 @@ static int zoom, glow, shade = 100, slide;     /* animated: 0 to ZOOM, 0 to 100,
 static float scale;
 /* What each room last showed. A room is redrawn only when this changes, and only that room. */
 #define MAX_ROOMS MAX_AREAS
-typedef struct { uint32_t seen; int glow, to, warm, appear; } cell_t;   /* glow 0 to 28, appear 0 to 100 */
+typedef struct { uint32_t seen; int glow, to, warm, appear, pop, bx, by; } cell_t;   /* glow 0 to 28, appear and pop 0 to 100; where its bulb is */
 static cell_t cells[MAX_FLOORS][MAX_ROOMS];
 static int veil = 100;          /* the room being drawn may still be arriving */
 static bool changing;           /* between floors: taps would land on the wrong one */
 static int ox, oy;
+static int beat;                /* flames flicker on this */
 #define ROOM    0x272A31        /* a room's floor */
 #define UNLIT   0x10151E        /* a room this panel does not have, or one still arriving */
 #define GLOW    72
@@ -36,8 +37,8 @@ static void glow_make(void) {
         }
 }
 
-static const floor_t none;
-static const floor_t *cur(void) { return floor_i < home->floor_count ? &home->floors[floor_i] : &none; }
+static floor_t none;
+static floor_t *cur(void) { return floor_i < home->floor_count ? &home->floors[floor_i] : &none; }
 static void measure(void) {
     int w = 1, h = 1;
     const floor_t *f = cur();
@@ -84,6 +85,21 @@ static void arc(lv_layer_t *l, int x, int y, int r, int from, int to, uint32_t c
     d.radius = r; d.start_angle = from; d.end_angle = to;
     lv_draw_arc(l, &d);
 }
+/* a room's floor: a little light from above */
+static void floor_fill(lv_layer_t *l, int x1, int y1, int x2, int y2, uint32_t c) {
+    lv_draw_rect_dsc_t d; lv_draw_rect_dsc_init(&d);
+    d.bg_grad.dir = LV_GRAD_DIR_VER; d.bg_grad.stops_count = 2;
+    d.bg_grad.stops[0] = (lv_gradient_stop_t){ .color = lv_color_hex(ink(mix(c, 0xFFFFFF, 5))), .opa = LV_OPA_COVER, .frac = 0 };
+    d.bg_grad.stops[1] = (lv_gradient_stop_t){ .color = lv_color_hex(ink(mix(c, 0x000000, 14))), .opa = LV_OPA_COVER, .frac = 255 };
+    lv_area_t a = { x1, y1, x2 - 1, y2 - 1 };
+    lv_draw_rect(l, &d, &a);
+}
+static void disc(lv_layer_t *l, int x, int y, int r, uint32_t c) {
+    lv_draw_rect_dsc_t d; lv_draw_rect_dsc_init(&d);
+    d.bg_color = lv_color_hex(ink(c)); d.radius = r;
+    lv_area_t a = { x - r, y - r, x + r - 1, y + r - 1 };
+    lv_draw_rect(l, &d, &a);
+}
 static void box(lv_layer_t *l, int x1, int y1, int x2, int y2, int radius, uint32_t c) {
     lv_draw_rect_dsc_t d; lv_draw_rect_dsc_init(&d);
     d.bg_opa = LV_OPA_TRANSP; d.border_color = lv_color_hex(ink(c)); d.border_width = 1; d.radius = radius;
@@ -99,11 +115,12 @@ static void label(lv_layer_t *l, int cx, int y, const char *s, const lv_font_t *
     lv_draw_label(l, &d, &a);
 }
 
+#define ICON 44                 /* the bulb or flame, and the space under it */
 /* A lit room takes on a little of the light's own brightness and warmth; the open room is blue. */
 static uint32_t room_color(const room_t *r, int i) {
     if (!r->shown) return UNLIT;
     const cell_t *q = &cells[floor_i][i];
-    uint32_t c = mix(UNLIT, mix(ROOM, mix(0xFFE9C8, 0xFF9A30, q->warm), q->glow / 3), q->appear);
+    uint32_t c = mix(UNLIT, mix(ROOM, mix(0xFFE9C8, 0xFF9A30, q->warm), q->glow * 2 / 3), q->appear);
     return i == highlighted ? mix(c, 0x1B3F6E, glow * 85 / 100) : c;
 }
 static bool in_hidden_room(const floor_t *f, shape_t s) {
@@ -156,12 +173,12 @@ static void fit(char *out, const char *name, const lv_font_t *font, int width) {
 static void draw(lv_event_t *e) {
     lv_layer_t *l = lv_event_get_layer(e);
     const floor_t *f = cur();
-    const uint32_t wall = 0xC3C6D3, thin = 0x858B99;
+    const uint32_t wall = 0xC3C6D3, thin = 0x8E95A5;
     measure();
     for (int i = 0; i < f->room_count; i++)
         for (int a = 0; a < f->rooms[i].areas; a++) {
             rect_t q = f->rooms[i].area[a];
-            fill(l, sx(q.x), sy(q.y), sx(q.x + q.w), sy(q.y + q.h), room_color(&f->rooms[i], i));
+            floor_fill(l, sx(q.x), sy(q.y), sx(q.x + q.w), sy(q.y + q.h), room_color(&f->rooms[i], i));
         }
     for (int i = 0; i < f->furniture_count; i++) {
         shape_t s = f->furniture[i];
@@ -200,20 +217,33 @@ static void draw(lv_event_t *e) {
         veil = cells[floor_i][i].appear;
         int cx = sx(r->label.x), cy = sy(r->label.y), tall = (int)(r->area[0].h * scale);     /* a low room shows less */
         const heat_t *h = tall > 62 ? room_heat(r) : NULL;
-        bool warm = h && h->has_temp, bulb = tall >= 84 && room_light_on(r), flame = tall >= 84 && room_boiler_on(r);
+        bool warm = h && h->has_temp, lit = room_light_on(r), bulb = tall >= 92 && (lit || room_has_light(r)), flame = tall >= 92 && (room_boiler_on(r) || room_calling(r));
         /* the icon, the name, then the temperature, centred together */
         char name[NAME_MAX_BYTES];
         int room_for = room_width(r), name_h = small ? 20 : 24;
         const lv_font_t *font = small || lv_text_get_width(r->name, (uint32_t)strlen(r->name), &inter_18b, 0) > room_for ? &inter_15 : &inter_18b;
-        int y = cy - (name_h + (warm ? 22 : 0) + (bulb || flame ? 28 : 0)) / 2;
+        int y = cy - (name_h + (warm ? 22 : 0) + (bulb || flame ? ICON : 0)) / 2;
         if (bulb || flame) {
-            int bx = cx - (flame && bulb ? 15 : 0), fx = cx + (flame && bulb ? 15 : 0);
-            if (bulb) {
-                if (home->hub_connected) shine(l, bx, y + 11, mix(0xFFF0C0, 0xFFC84A, cells[floor_i][i].warm), 40 + cells[floor_i][i].glow * 2);
-                label(l, bx, y, I_BULB_ON, &icons_22, home->hub_connected ? C_YELLOW : C_MUTED);
+            int bx = cx - (flame && bulb ? 24 : 0), fx = cx + (flame && bulb ? 24 : 0), iy = y + 19;
+            cell_t *q = &cells[floor_i][i];
+            uint32_t under = room_color(r, i);
+            q->bx = q->by = 0;
+            if (bulb) {                                  /* a button: tap it to switch the room's lights */
+                bool on = lit && home->hub_connected;
+                int grow = q->pop && q->pop < 100 ? lv_trigo_sin((int16_t)(q->pop * 180 / 100)) * 4 / 32768 : 0;
+                q->bx = bx; q->by = iy;
+                if (on) shine(l, bx, iy, mix(0xFFE9A8, 0xFFB638, q->warm), 60 + q->glow);
+                if (q->pop && q->pop < 100) arc(l, bx, iy, 19 + q->pop * 15 / 100, 0, 360, mix(on ? C_YELLOW : C_MUTED, under, q->pop), 2);
+                disc(l, bx, iy, 18 + grow, on ? mix(0xFFE27A, 0xFFC24A, q->warm) : mix(under, 0xFFFFFF, 13));
+                label(l, bx, iy - 11, on ? I_BULB_ON : I_BULB, &icons_22, on ? 0x3A2A00 : 0xC2C8D4);
             }
-            if (flame) label(l, fx, y, I_FLAME, &icons_22, home->hub_connected ? C_ORANGE : C_MUTED);
-            y += 28;
+            if (flame) {
+                static const signed char lift[6] = { 0, -1, -2, -1, 0, -1 };
+                int k = (beat + i * 2) % 6;
+                disc(l, fx, iy, 18, mix(under, C_ORANGE, 20));
+                label(l, fx, iy - 11 + (home->hub_connected ? lift[k] : 0), I_FLAME, &icons_22, home->hub_connected ? mix(0xFF8A00, 0xFFC04A, k < 3 ? k * 40 : (6 - k) * 35) : C_MUTED);
+            }
+            y += ICON;
         }
         fit(name, r->name, font, room_for);
         label(l, cx, y, name, font, C_TEXT);
@@ -248,12 +278,13 @@ static void cell_dirty(cell_t *q) {
 }
 static void ax_cell(void *o, int32_t v) { ((cell_t *)o)->glow = v; cell_dirty(o); }
 static void ax_appear(void *o, int32_t v) { ((cell_t *)o)->appear = v; cell_dirty(o); }
+static void ax_pop(void *o, int32_t v) { ((cell_t *)o)->pop = v; cell_dirty(o); }
 static uint32_t add(uint32_t h, int v) { return (h ^ (uint32_t)v) * 16777619u; }
 static uint32_t look(const room_t *r) {
     uint32_t h = 2166136261u;
     for (const char *c = r->name; *c; c++) h = add(h, *c);
     const heat_t *t = room_heat(r);
-    h = add(add(add(h, r->shown), home->hub_connected), room_light_on(r) + 2 * room_boiler_on(r) + 4 * room_calling(r));
+    h = add(add(add(h, r->shown), home->hub_connected), room_light_on(r) + 2 * room_boiler_on(r) + 4 * room_calling(r) + 8 * room_has_light(r));
     return t && t->has_temp ? add(add(h, (int)(t->temp * 10)), heat_stale(home, t)) : h;
 }
 
@@ -267,7 +298,29 @@ static void tapped(lv_event_t *e) {
     lv_point_t p;
     lv_indev_get_point(lv_indev_active(), &p);
     measure();
+    for (int i = 0; i < cur()->room_count && i < MAX_ROOMS; i++) {
+        const cell_t *q = &cells[floor_i][i];
+        room_t *r = &cur()->rooms[i];
+        if (!q->by || !r->shown || LV_ABS(p.x - q->bx) > 26 || LV_ABS(p.y - q->by) > 24 || !room_has_light(r)) continue;
+        if (home->hub_connected) { set_lights(home, r, !room_light_on(r)); sheet_sync(); plan_refresh(); }
+        return;
+    }
     room_cb(room_at(cur(), (int)((p.x - ox) / scale), (int)((p.y - oy) / scale)));
+}
+
+/* Only the flames are drawn again, a few times a second, and only while something is heating. */
+static void flicker(lv_timer_t *t) {
+    (void)t;
+    if (!home->hub_connected || changing || lv_display_get_inactive_time(NULL) > 60000) return;
+    beat++;
+    for (int i = 0; i < cur()->room_count && i < MAX_ROOMS; i++) {
+        const room_t *r = &cur()->rooms[i];
+        const cell_t *q = &cells[floor_i][i];
+        if (!r->shown || q->appear < 100 || !(room_boiler_on(r) || room_calling(r))) continue;
+        int cx = sx(r->label.x) + (room_light_on(r) || room_has_light(r) ? 24 : 0), cy = sy(r->label.y);
+        lv_area_t z = { cx - 19, cy - 48, cx + 19, cy + 12 };
+        lv_obj_invalidate_area(plan, &z);
+    }
 }
 
 lv_obj_t *plan_create(lv_obj_t *parent, home_t *h, void (*on_room)(int)) {
@@ -278,6 +331,7 @@ lv_obj_t *plan_create(lv_obj_t *parent, home_t *h, void (*on_room)(int)) {
     lv_obj_add_flag(plan, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(plan, draw, LV_EVENT_DRAW_MAIN_END, NULL);
     lv_obj_add_event_cb(plan, tapped, LV_EVENT_SHORT_CLICKED, NULL);
+    lv_timer_create(flicker, 130, NULL);
     return plan;
 }
 void plan_select(int room) {
@@ -341,6 +395,7 @@ void plan_refresh(void) {
             bool first = !q->seen;
             q->seen = now; q->warm = warm;
             if (to != q->to) {
+                if (!q->to != !to && f == floor_i && !first) w_anim(q, ax_pop, 1, 100, 520, 0, NULL);
                 q->to = to;
                 if (f == floor_i && !first) w_anim(q, ax_cell, q->glow, to, 260, 0, NULL);
                 else { lv_anim_delete(q, ax_cell); q->glow = to; }

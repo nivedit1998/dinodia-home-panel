@@ -8,6 +8,7 @@
 #include "store.h"
 
 #define LEVEL_MIN 1
+#define OLD_MINUTES 15         /* battery radiators report only every few minutes */
 #define NONE (-1)              /* device has no such control */
 #define MAX_TILES 16
 #define MAX_HEAT 6
@@ -133,6 +134,8 @@ bool room_boiler_on(const room_t *room);
 int  room_at(const floor_t *floor, int x, int y);    /* -1 if none or not shown */
 
 bool set_power(home_t *home, room_t *room, int device, bool on);
+bool room_has_light(const room_t *room);              /* one this panel can switch */
+bool set_lights(home_t *home, room_t *room, bool on);
 bool set_level(home_t *home, room_t *room, int device, int level);
 bool set_warmth(home_t *home, room_t *room, int device, int warmth);
 bool set_target(home_t *home, room_t *room, int heat, float target);

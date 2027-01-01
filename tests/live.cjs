@@ -2,9 +2,9 @@
 //   node tests/live.cjs ["../Hub OS/Dev"] [folder for pictures]
 // What that Hub never does (gaps, silence) is in control.cjs, with the stand-in.
 const { assert, fs, path, wait, startHub, startPanel, enrol, runAll } = require('./rig.cjs'), keep = process.argv[3];
-const HALL = ['--tap', '512,300', '--wait', '900'], LIGHT = ['--tap', '957,161'];
-const PLUS = ['--tap', '918,333'], BOILER_PLUS = ['--tap', '918,511'], BOILER = ['--tap', '918,451'], DIAL_PLUS = ['--tap', '969,312'];   // the light, then Radiator, Boiler, Spare boiler
-const SPARE_PLUS = ['--drag', '760,560,760,280', '--wait', '1500', '--tap', '918,540'];       // the last one is reached by scrolling
+const HALL = ['--tap', '512,300', '--wait', '900'], LIGHT = ['--tap', '710,170'];
+const PLUS = ['--tap', '968,360'], BOILER_PLUS = ['--tap', '968,492'], BOILER = ['--tap', '800,434'], DIAL_PLUS = ['--tap', '965,387'];   // the light, then Radiator, Boiler, Spare boiler
+const SPARE_PLUS = ['--drag', '760,560,760,280', '--wait', '1500', '--tap', '968,553'];       // the last one is reached by scrolling
 const see = (t) => ['--see', t], settle = ['--wait', '4500'];
 const light = 'device:hall-h1', radiator = 'device:kitchen-radiator';
 async function start(more, ...then) {
@@ -79,6 +79,11 @@ runAll({
     await hub.post('remove', { panelId });
     await end();
     if (keep) fs.copyFileSync(panel.shot, path.join(keep, 'live-room-gone.bmp'));
+  },
+  async 'the bulb on the floor plan switches the room\'s light, once for each tap'() {
+    const { panel, sent, end } = await start({}, ...see('Hall light on 35%;'), ...settle, '--tap', '512,270', ...see('Hall light off waiting;'), ...see('Hall light off;'), '--wait', '700',
+      '--tap', '512,270', ...see('Hall light on 35%;'), '--wait', '300');
+    await panel.ended; assert.equal(sent(), 2); await end();
   },
   async 'a boiler by hand, then automatic: it follows the radiator and only it is locked'() {
     const { panel, set, sent, end } = await start({}, ...see(' Boiler 12.0 now 20.0;'), ...settle, ...HALL, ...BOILER_PLUS, ...see(' Boiler 12.5 now 20.0 waiting;'), ...see(' Boiler 12.5 now 20.0;'),

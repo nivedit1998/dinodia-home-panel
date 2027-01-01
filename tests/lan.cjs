@@ -69,7 +69,7 @@ async function home(test) {
 const tests = {
   'pairs, shows one room live, switches its light, and is wiped when removed': () => home(async (h) => {
     await h.start();
-    const p = await h.pair('--see', 'Hall light off', '--see', 'Hall light on', '--wait', '4000', '--shot', 'AUTO', '--tap', '512,330', '--wait', '1200', '--see', 'Hall light on;', '--tap', '957,161', '--see', 'Hall light off;', '--wait', '400', '--shot', 'SHOT', '--until', 'removed');
+    const p = await h.pair('--see', 'Hall light off', '--see', 'Hall light on', '--wait', '4000', '--shot', 'AUTO', '--tap', '512,330', '--wait', '1200', '--see', 'Hall light on;', '--tap', '710,170', '--see', 'Hall light off;', '--wait', '400', '--shot', 'SHOT', '--until', 'removed');
     await p.see('Hall light off'); await h.tell({ light: 'ON' }); await p.see('Hall light on'); await p.see('Hall light off;'); for (let i = 0; i < 100 && !fs.existsSync(p.shot); i++) await wait(50);
     const [one, ...more] = await h.panels(); assert(!more.length);
     await h.post('remove', { panelId: one.panelId }); await p.ended;
@@ -113,7 +113,7 @@ const tests = {
   }),
   'the real Hub server turns the radiator, and says so when it does not': () => home(async (h) => {
     await h.start();
-    const plus = ['--tap', '918,333'], see = (t) => ['--see', t];
+    const plus = ['--tap', '965,521'], see = (t) => ['--see', t];
     const p = await h.pair(...see('Radiator 21.0 now 19.5;'), '--wait', '4500', '--tap', '512,330', '--wait', '1200', ...plus, ...see('Radiator 21.5 now 19.5 waiting;'), ...see('Radiator 21.5 now 19.5;'), '--wait', '500', '--shot', 'SHOT',
       ...see('Radiator 24.0 now 20.1;'),
       ...plus, ...see('Radiator 24.0 now 20.1 failed;'), ...see('Radiator 24.0 now 20.1;'), ...see('Radiator 24.0 now 20.2;'), ...plus, ...see('Radiator 24.5 now 20.2 waiting;'), ...see('Radiator 24.0 now 20.2 failed;'), '--wait', '300');
@@ -126,7 +126,7 @@ const tests = {
   }),
   'a power cut while the radiator is being set never sends it again': () => home(async (h) => {
     await h.start();
-    const p = await h.pair('--see', 'Radiator 21.0 now 19.5;', '--wait', '4500', '--tap', '512,330', '--wait', '1200', '--tap', '918,333', '--see', 'Radiator 21.5 now 19.5 waiting;', '--see', 'lost', '--see', 'live | Hallway: Hall light off; Radiator 21.0 now 19.5;', '--wait', '2500');
+    const p = await h.pair('--see', 'Radiator 21.0 now 19.5;', '--wait', '4500', '--tap', '512,330', '--wait', '1200', '--tap', '965,521', '--see', 'Radiator 21.5 now 19.5 waiting;', '--see', 'lost', '--see', 'live | Hallway: Hall light off; Radiator 21.0 now 19.5;', '--wait', '2500');
     await h.tell({ set: { mode: 'silent' } }); await p.see('Radiator 21.5 now 19.5 waiting;');
     for (let i = 0; i < 40 && !(await h.tell({})).dispatches; i++) await wait(20);
     await h.kill(); await p.see('lost'); await h.start(); await p.ended; assert.equal((await h.tell({})).dispatches, 0);
@@ -136,11 +136,11 @@ const tests = {
     const see = (t) => ['--see', t], tap = (at) => ['--tap', at];
     // Ceiling light, Hall light, Matter lamp, Wall light, then Boiler, Radiator and Towel rail, then Blind and Front door
     const p = await h.pair(...see('Ceiling light off;'), '--wait', '4500', ...tap('512,330'), '--wait', '1200',
-      ...tap('957,161'), ...see('Ceiling light on 50%;'), ...tap('957,309'), ...see('Matter lamp on;'), ...tap('957,383'), ...see('Wall light on;'),
-      ...tap('918,555'), ...see(' Boiler 10.5 now 20.5 waiting;'), ...see(' Boiler 10.5 now 20.5;'), '--shot', 'AUTO',
-      ...tap('760,161'), '--wait', '900', '--drag', '838,420,838,270', ...see('Ceiling light on 7'), '--wait', '700', ...tap('903,527'), '--wait', '700', ...tap('686,97'), '--wait', '900',
-      '--drag', '760,570,760,80', '--wait', '1500', ...tap('760,482'), '--wait', '900', ...tap('915,207'), ...see('Blind 7'), '--wait', '900', '--shot', 'SHOT',
-      ...tap('686,97'), '--wait', '900', ...tap('760,390'), '--wait', '900', '--shot', 'PHOTO', ...tap('725,391'), ...see('Towel rail 20.0 now 18.0 off;'), '--wait', '300');
+      ...tap('710,170'), ...see('Ceiling light on 50%;'), ...tap('710,314'), ...see('Matter lamp on;'), ...tap('885,314'), ...see('Wall light on;'),
+      ...tap('968,504'), ...see(' Boiler 10.5 now 20.5 waiting;'), ...see(' Boiler 10.5 now 20.5;'), '--shot', 'AUTO',
+      ...tap('803,163'), '--wait', '900', '--drag', '838,420,838,270', ...see('Ceiling light on 7'), '--wait', '700', ...tap('903,527'), '--wait', '700', ...tap('686,97'), '--wait', '900',
+      '--drag', '760,570,760,80', '--wait', '1500', ...tap('752,520'), '--wait', '900', ...tap('915,207'), ...see('Blind 7'), '--wait', '900', '--shot', 'SHOT',
+      ...tap('686,97'), '--wait', '900', ...tap('800,350'), '--wait', '900', '--shot', 'PHOTO', ...tap('725,464'), ...see('Towel rail 20.0 now 18.0 off;'), '--wait', '300');
     await p.ended;
     const { sent } = await h.tell({}), zigbee = sent.filter((x) => x.update).map((x) => x.update), matter = sent.filter((x) => x.command).map((x) => [x.command, x.args.command_name || x.args.attribute_path, x.args.value]);
     assert.deepEqual(matter, [['device_command', 'On', undefined], ['write_attribute', '1/513/18', 1050]]);

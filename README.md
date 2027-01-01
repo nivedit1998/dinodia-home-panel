@@ -106,9 +106,9 @@ The proposed messages between the panel and Hub OS are in `contract/`.
 
 ## Devices
 
-Every device the Hub sends is shown, with the tenant app's picture for it: lights, radiators, boilers, plugs and switches, fans, blinds, speakers, sensors, locks and anything else. Radiators and boilers with a target get the heating dial; others get a tile: its switch works from the tile, and an arrow opens each control (switch, slider, choices, button or reading). Locks are shown but never unlocked from the panel. Free-text controls are left to the phone. Limits per room: 16 tiles and 6 heaters; per device, 4 controls beyond the standard ones.
+Every device the Hub sends is shown, with the tenant app's picture for it: lights, radiators, boilers, plugs and switches, fans, blinds, speakers, sensors, locks and anything else. Radiators and boilers with a target get the heating dial; others get a tile: tap it to switch, and its arrow (or a long press) opens each control (switch, slider, choices, button or reading). Locks are shown but never unlocked from the panel. Free-text controls are left to the phone. Limits per room: 16 tiles and 6 heaters; per device, 4 controls beyond the standard ones.
 
-As in the tenant app, every device has its own tile. Lights come first, then heating, then the rest. A radiator or boiler tile shows its reading and target with − and +; tapping it opens its own dial, and off, auto or heat where the device has them. A device's technical readings and settings are left to the app. There are no tabs.
+As in the tenant app, every device has its own tile. Lights come first, then heating, then the rest. A room's only heater shows its dial straight away, with off, auto or heat where the device has them; with several, each has a tile with − and + that opens its dial. On the floor plan, tap a room's bulb to switch all its lights, or the room to open it. A device's technical readings and settings are left to the app. There are no tabs.
 
 With a Hub, the floor plan is the Home's saved one: its rooms, drawn with walls, one page for each floor. Furniture is drawn from each room's name, for decoration only (`src/floors.c`). Saved plans hold no doors or windows, so none are drawn; only the sample home has those. Rooms without a saved place are on a page called "Other rooms".
 
