@@ -11,5 +11,5 @@ sleep 2
 kill -0 $hub 2>/dev/null || { echo "The test Hub did not start. Is another one still open?"; exit 1; }
 echo
 echo "Open the installer page above, enter the job code, and choose a screenshot of the panel's QR."
-echo "Pick Hallway: its light and radiator can be controlled."
+echo "Pick Hallway: its light, radiator and boilers can be controlled."
 ./build/panel_sim --test-hub

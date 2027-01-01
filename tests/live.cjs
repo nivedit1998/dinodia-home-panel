@@ -2,7 +2,8 @@
 //   node tests/live.cjs ["../Hub OS/Dev"] [folder for pictures]
 // What that Hub never does (gaps, silence) is in control.cjs, with the stand-in.
 const { assert, fs, path, wait, startHub, startPanel, enrol, runAll } = require('./rig.cjs'), keep = process.argv[3];
-const HALL = ['--tap', '295,200', '--wait', '900'], LIGHT = ['--tap', '737,372'], PLUS = ['--tap', '954,261'];
+const HALL = ['--tap', '295,200', '--wait', '900'], LIGHT = ['--tap', '737,426'], PLUS = ['--tap', '954,315'];   // below the tabs: Radiator, Boiler, Spare boiler
+const BOILER = ['--tap', '823,111', '--wait', '700'], SPARE = ['--tap', '934,111', '--wait', '700'];
 const see = (t) => ['--see', t], settle = ['--wait', '4500'];
 const light = 'device:hall-h1', radiator = 'device:kitchen-radiator';
 async function start(more, ...then) {
@@ -63,5 +64,19 @@ runAll({
     await hub.post('remove', { panelId });
     await end();
     if (keep) fs.copyFileSync(panel.shot, path.join(keep, 'live-room-gone.bmp'));
+  },
+  async 'a boiler by hand, then automatic: it follows the radiator and only it is locked'() {
+    const { panel, set, sent, end } = await start({}, ...see(' Boiler 12.0 now 20.0;'), ...settle, ...HALL, ...BOILER, ...PLUS, ...see(' Boiler 12.5 now 20.0 waiting;'), ...see(' Boiler 12.5 now 20.0;'),
+      ...see(' Boiler 30.0 now 20.0 automatic;'), '--wait', '900', '--shot', 'AUTO', ...PLUS, '--wait', '300', ...see(' Boiler 10.0 now 20.0 automatic;'), '--wait', '900', ...PLUS, '--wait', '300',
+      ...SPARE, ...PLUS, ...see('Spare boiler 12.5 now 20.0;'), ...see(' Boiler 10.0 now 20.0;'), ...BOILER, ...PLUS, ...see(' Boiler 10.5 now 20.0;'), '--wait', '300');
+    await panel.see(' Boiler 12.5 now 20.0;'); assert.equal(sent(), 1);
+    await set('automatic', { enabled: true }); await panel.see(' Boiler 30.0 now 20.0 automatic;');
+    for (let i = 0; i < 100 && !fs.existsSync(panel.auto); i++) await wait(50);
+    await wait(600);
+    await set('report', { deviceId: radiator, controlId: 'control:room', value: 22 });      // warm enough: the boiler rests
+    await panel.see('Spare boiler 12.5 now 20.0;'); assert.equal(sent(), 2, 'nothing was sent for the automatic boiler');
+    await set('automatic', { enabled: false });
+    await end(); assert.equal(sent(), 3);
+    if (keep) fs.copyFileSync(panel.auto, path.join(keep, 'live-boiler.bmp'));
   },
 });

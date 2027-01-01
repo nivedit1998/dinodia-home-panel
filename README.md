@@ -2,7 +2,7 @@
 
 A 7-inch wall panel for a Dinodia home. It shows the floor plan; tap a room to control its lights and heating. It talks only to the home's own Dinodia Hub, so it keeps working without internet.
 
-**Status: Mac simulator.** It runs the iOS app's sample home, and can pair with a disposable test Hub on the same Mac. It then updates live and controls that Hub's light and radiator. It has not been used with a real Hub or run on the board.
+**Status: Mac simulator.** It runs the iOS app's sample home, and can pair with a disposable test Hub on the same Mac. It then updates live and controls that Hub's light, radiator and boilers. It has not been used with a real Hub or run on the board.
 
 ![Floor plan](docs/floor-plan.png)
 ![Room controls](docs/room-controls.png)
@@ -100,7 +100,7 @@ The proposed messages between the panel and Hub OS are in `contract/`.
 
 Every device the Hub sends is shown, with the tenant app's picture for it: lights, radiators, boilers, plugs and switches, fans, blinds, speakers, sensors, locks and anything else. Radiators and boilers with a target get the heating dial; others get a tile, and an arrow opens each control (switch, slider, choices, button or reading). Locks are shown but never unlocked from the panel. Free-text controls are left to the phone. Limits per room: 8 tiles and 3 heaters; per device, 4 controls beyond the standard ones.
 
-Under automatic boiler control the Hub sets the boiler from radiator demand and undoes manual changes, so the panel locks that boiler (any control marked `automatic_heating`) and shows On or Off. Any other boiler stays adjustable. Tested with the stand-in only; the test Hub has no boiler yet.
+Under automatic boiler control the Hub sets the boiler from radiator demand and undoes manual changes, so the panel locks that boiler (any control marked `automatic_heating`) and shows On or Off. Any other boiler stays adjustable. Run `await post('fixture', { action: 'automatic', enabled: true })` in the installer page's console to see it with the test Hub.
 
 Room and device names come from the Hub, which already receives them from the Platform (`overrideName`, then `customerLabel`, then the original name). The panel has no account login. Bundled letters are basic Latin only; accented names need a larger font set before real homes.
 
