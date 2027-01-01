@@ -330,7 +330,7 @@ lv_obj_t *plan_create(lv_obj_t *parent, home_t *h, void (*on_room)(int)) {
     plan = w_box(parent, 0, VIEW_Y - 4, PANEL_W, VIEW_H + 8, C_BG, 0);
     lv_obj_add_flag(plan, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(plan, draw, LV_EVENT_DRAW_MAIN_END, NULL);
-    lv_obj_add_event_cb(plan, tapped, LV_EVENT_SHORT_CLICKED, NULL);
+    lv_obj_add_event_cb(plan, tapped, LV_EVENT_CLICKED, NULL);
     lv_timer_create(flicker, 130, NULL);
     return plan;
 }
@@ -344,13 +344,13 @@ void plan_zoom(bool in) {
     int to = in ? ZOOM : 0;
     if (zoom != to) w_anim(plan, ax_zoom, zoom, to, MS_MOVE, 0, NULL);
 }
-static void faded_in(lv_anim_t *a) { (void)a; changing = false; }
 static void faded_out(lv_anim_t *a) {
     (void)a;
     int old = floor_i;
     floor_i = next_floor; highlighted = selected = -1; glow = 0;
+    changing = false;            /* it can be tapped as it arrives */
     next_floor = old;            /* the new floor arrives from the other side */
-    w_anim(plan, ax_shade, 0, 100, MS_FAST + 60, 0, faded_in);
+    w_anim(plan, ax_shade, 0, 100, MS_FAST + 60, 0, NULL);
 }
 void plan_floor(int floor, bool animate) {
     if (!animate) { floor_i = next_floor = floor; lv_obj_invalidate(plan); return; }

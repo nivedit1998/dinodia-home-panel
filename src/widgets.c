@@ -50,7 +50,7 @@ void w_tap(lv_obj_t *o, lv_event_cb_t cb, void *data) {
     lv_obj_set_style_transition(o, &press, 0);
     lv_obj_set_style_transform_width(o, -3, LV_STATE_PRESSED);
     lv_obj_set_style_transform_height(o, -3, LV_STATE_PRESSED);
-    lv_obj_add_event_cb(o, cb, LV_EVENT_SHORT_CLICKED, data);
+    lv_obj_add_event_cb(o, cb, LV_EVENT_CLICKED, data);     /* a slow press counts too */
 }
 
 lv_obj_t *w_button(lv_obj_t *parent, const char *s, const lv_font_t *font, int x, int y, int w, int h, uint32_t color) {

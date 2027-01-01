@@ -124,6 +124,7 @@ static const char *words(void) {
         for (int i = 0; i < shown_home->floors[f].room_count; i++) { const room_t *r = &shown_home->floors[f].rooms[i]; n += snprintf(t + n, sizeof t - (size_t)n, " %s %dx%d", r->name, r->area[0].w, r->area[0].h); }
         n += snprintf(t + n, sizeof t - (size_t)n, "]");
     }
+    snprintf(t + n, sizeof t - (size_t)n, " <%s>", ui_showing());
     return t;
 }
 static int script(int argc, char **argv) {
@@ -261,6 +262,9 @@ int main(int argc, char **argv) {
         if (arrived((int)(now - now_ms))) ui_hub_changed();
         now_ms = now;
         lv_timer_handler();
+        static uint32_t slow_at;
+        uint32_t took = SDL_GetTicks() - now;
+        if (took > 50 && now > 3000) { printf("slow %u ms, %u ms after the last one\n", took, now - slow_at); fflush(stdout); slow_at = now; }   /* seen as a stutter */
         SDL_Delay(4);
     }
     return 0;

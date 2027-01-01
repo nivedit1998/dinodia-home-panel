@@ -745,6 +745,9 @@ static void settings_sync(void) {
     brand_busy(&plan_busy, lv_obj_get_parent(plan_key), 24, W - 2 * PAD - 32, 2 * 58 + 29, loading);
 }
 
+bool sheet_is_open(void) { return open; }
+bool sheet_shows_settings(void) { return open && settings_value[0]; }
+bool sheet_shows(const room_t *r) { return open && room == r; }
 static void hidden(lv_anim_t *a) { (void)a; if (!open) lv_obj_add_flag(sheet, LV_OBJ_FLAG_HIDDEN); }
 void sheet_close(void) {
     if (!open) return;

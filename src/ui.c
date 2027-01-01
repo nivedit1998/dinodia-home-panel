@@ -5,7 +5,7 @@
 #define TICK_MS 50
 
 static home_t *home;
-static lv_obj_t *page, *clock_text, *floor_title, *link_dot, *link_text, *seg, *pill, *seg_text[MAX_FLOORS], *idle, *idle_clock, *idle_info;
+static lv_obj_t *page, *clock_text, *floor_title, *link_dot, *link_text, *seg, *pill, *seg_text[MAX_FLOORS], *idle, *idle_clock, *idle_info, *gear_icon;
 static int seg_w = 156, floor_i, hour = 9, minute = 41, idle_seconds = 60;
 static bool idle_on, ready;
 static uint32_t plan_id;
@@ -21,15 +21,17 @@ static void seg_center(bool open) {
     int w = lv_obj_get_width(seg);
     w_anim(seg, ax_x, lv_obj_get_x(seg), ((open ? BESIDE_W : PANEL_W) - w) / 2, MS_MOVE, 0, NULL);
 }
-static void closed(void) { plan_select(-1); seg_center(false); status_center(false); }
+static void closed(void) { w_tint(gear_icon, C_MUTED); plan_select(-1); seg_center(false); status_center(false); }
 static void on_room(int i) {
     const floor_t *f = &home->floors[floor_i];
-    if (i < 0 || i >= f->room_count || !f->rooms[i].shown) { sheet_close(); return; }
+    if (i < 0 || i >= f->room_count || !f->rooms[i].shown || sheet_shows(&f->rooms[i])) {     /* the open room again closes it */ sheet_close(); return; }
+    w_tint(gear_icon, C_MUTED);
     plan_select(i);
     seg_center(true);
     status_center(true);
     sheet_room(&home->floors[floor_i].rooms[i]);
 }
+const char *ui_showing(void) { return sheet_shows_settings() ? "settings" : sheet_is_open() ? "room" : "plan"; }
 static void on_floor(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     if (i == floor_i) return;
@@ -38,7 +40,12 @@ static void on_floor(lv_event_t *e) {
     seg_move(220);
     plan_floor(i, true);
 }
-static void on_gear(lv_event_t *e) { (void)e; plan_select(-1); plan_zoom(true); seg_center(true); status_center(true); sheet_settings(); }
+static void on_gear(lv_event_t *e) {
+    (void)e;
+    if (sheet_shows_settings()) { sheet_close(); return; }
+    w_tint(gear_icon, C_BLUE);
+    plan_select(-1); plan_zoom(true); seg_center(true); status_center(true); sheet_settings();
+}
 
 /* one button for each floor; short names once they would not fit */
 static void floors_build(void) {
@@ -177,7 +184,8 @@ void ui_init(home_t *h, bool setup, void (*backlight)(int)) {
     lv_obj_set_style_margin_right(link_text, 16, 0);
     clock_text = w_text(info, "", &inter_18b, C_TEXT);
     lv_obj_t *gear = w_button(page, I_GEAR, &icons_22, PANEL_W - 64, 6, 52, 48, C_BG);
-    lv_obj_set_style_text_color(lv_obj_get_child(gear, 0), lv_color_hex(C_MUTED), 0);
+    gear_icon = lv_obj_get_child(gear, 0);
+    w_tint(gear_icon, C_MUTED);
     w_tap(gear, on_gear, NULL);
 
     seg = w_card(page, 0, 536, 0, 50);

@@ -111,6 +111,9 @@ void plan_reveal(void);
 void sheet_create(lv_obj_t *parent, home_t *home, void (*on_close)(void), void (*backlight)(int));
 void sheet_room(room_t *room);
 void sheet_settings(void);
+bool sheet_is_open(void);
+bool sheet_shows_settings(void);
+bool sheet_shows(const room_t *room);
 void sheet_close(void);
 void sheet_sync(void);
 void sheet_rebuild(void);                      /* rooms or devices came or went */
