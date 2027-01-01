@@ -124,7 +124,7 @@ static const char *words(void) {
         for (int i = 0; i < shown_home->floors[f].room_count; i++) { const room_t *r = &shown_home->floors[f].rooms[i]; n += snprintf(t + n, sizeof t - (size_t)n, " %s %dx%d", r->name, r->area[0].w, r->area[0].h); }
         n += snprintf(t + n, sizeof t - (size_t)n, "]");
     }
-    snprintf(t + n, sizeof t - (size_t)n, " <%s>", ui_showing());
+    snprintf(t + n, sizeof t - (size_t)n, " <%s> message: %s", ui_showing(), ui_message());
     return t;
 }
 static int script(int argc, char **argv) {

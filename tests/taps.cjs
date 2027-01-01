@@ -10,6 +10,7 @@ const cases = {
   'the open room again closes it': [...tap(LIVING), ...see('<room>'), ...wait(600), ...tap('150,350'), ...see('<plan>')],
   'a slow press counts': [...hold(GEAR), ...see('<settings>'), ...hold(GEAR), ...see('<plan>'), ...wait(500), ...see('Ceiling light on'), ...hold(BULB), ...see('Ceiling light off')],
   'a room can be opened while its floor is still arriving': [...tap(FIRST), ...wait(60), ...tap('560,350'), ...see('<room>')],
+  'a lost Hub says so, a tap tries again, and the message leaves': ['--hub', '0', ...see('message: Hub not reachable'), ...wait(400), ...tap('512,91'), ...see('message: Reconnecting'), ...see('message: Connected'), ...tap('512,91'), ...see('message: none'), ...wait(1200), ...see('live')],
   'three quick taps on plus all count': [...see('Radiator 22.0'), ...tap(LIVING), ...wait(900), ...tap('965,521'), ...tap('965,521'), ...tap('965,521'), ...see('Radiator 23.5')],
 };
 let bad = 0;

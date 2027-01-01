@@ -31,6 +31,7 @@ static void on_room(int i) {
     status_center(true);
     sheet_room(&home->floors[floor_i].rooms[i]);
 }
+const char *ui_message(void) { return status_message(); }
 const char *ui_showing(void) { return sheet_shows_settings() ? "settings" : sheet_is_open() ? "room" : "plan"; }
 static void on_floor(lv_event_t *e) {
     int i = (int)(intptr_t)lv_event_get_user_data(e);

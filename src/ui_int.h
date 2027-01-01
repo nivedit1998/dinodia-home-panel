@@ -96,6 +96,7 @@ void brand_busy(lv_obj_t **slot, lv_obj_t *parent, int size, int cx, int cy, boo
 /* status.c */
 void status_create(lv_obj_t *page, lv_obj_t *screen, home_t *home, void (*on_home)(void), void (*on_setup)(bool wifi_only));
 bool status_sync(void);                        /* true while a full screen covers the home */
+const char *status_message(void);
 void status_center(bool beside_sheet);
 
 /* plan.c */

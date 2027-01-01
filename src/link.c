@@ -698,7 +698,7 @@ bool link_poll(home_t *home) {
 void link_ask(ask_t what) {
     pthread_mutex_lock(&lock);
     if (what == ASK_PAIR) { shared.pair = true; shared.pairing = (pairing_t){ .state = PAIR_FINDING }; }
-    else if (what == ASK_RECONNECT) { shared.hurry = true; shared.link = LINK_JOINING; shared.changed = true; }
+    else if (what == ASK_RECONNECT && shared.link != LINK_LIVE) { shared.hurry = true; shared.link = LINK_JOINING; shared.changed = true; }
     else if (what == ASK_FLOOR_PLAN && shared.link == LINK_LIVE) shared.replan = shared.plan_fetch = shared.plan_asked = shared.changed = true;
     pthread_cond_signal(&nudge);
     pthread_mutex_unlock(&lock);

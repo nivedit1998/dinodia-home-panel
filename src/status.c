@@ -2,6 +2,7 @@
  * Every screen follows from the live data, never from a button. */
 #include <stdio.h>
 #include "ui_int.h"
+#define BLIP_MS 900             /* a link that is back sooner than this is not worth a message */
 #define START_MS 1900           /* long enough for the mark to draw itself */
 
 typedef enum { NOTHING, STARTING, NO_WIFI, NO_HUB, UNKNOWN, NO_ROOMS, REMOVED, UPDATING, UPDATED } kind_t;
@@ -9,9 +10,10 @@ static home_t *home;
 static lv_obj_t *root, *view, *pill, *pill_icon, *pill_text, *pill_spin, *pill_try, *ring, *percent;
 static void (*home_cb)(void), (*setup_cb)(bool);
 static kind_t kind;
-static uint32_t since, back_at;
+static uint32_t since, back_at, away_at;
 static link_t told = LINK_LIVE;
 static bool pill_down, lost, beside;
+static void pill_move(bool down);
 
 static kind_t wanted(void) {
     if (home->removed) return REMOVED;
@@ -22,6 +24,10 @@ static kind_t wanted(void) {
     return home_empty(home) ? NO_ROOMS : !home->floor_count ? STARTING : NOTHING;
 }
 static void on_try(lv_event_t *e) { (void)e; panel_ask(ASK_RECONNECT); status_sync(); }
+static void on_pill(lv_event_t *e) {             /* only a lost link can be tried again */
+    if (home->link == LINK_LIVE) { lost = false; pill_move(false); }
+    else if (home->link != LINK_JOINING) on_try(e);
+}
 static void on_wifi(lv_event_t *e) { (void)e; setup_cb(true); }
 static void on_setup(lv_event_t *e) { (void)e; setup_cb(false); }
 
@@ -107,13 +113,16 @@ static void pill_sync(bool covered) {
         w_put(pill_icon, live ? I_CHECK : I_NOWIFI);
         w_tint(pill_icon, live ? C_GREEN : 0xFF8A80);
         w_show(pill_icon, !joining); w_show(pill_spin, joining); w_show(pill_try, !joining && !live);
-        if (live && lost) back_at = lv_tick_get();
-        if (!live) lost = true;
+        if (live) back_at = lv_tick_get();
+        else if (told == LINK_LIVE || !lost) { lost = true; away_at = lv_tick_get(); }
         told = home->link;
         if (pill_down) pill_place();
     }
-    if (told != LINK_LIVE) pill_move(true);
-    else if (lost && lv_tick_elaps(back_at) > 1700) { lost = false; pill_move(false); }
+    if (told != LINK_LIVE) {
+        if (!lost) { lost = true; away_at = lv_tick_get(); }            /* already so when the home came into view */
+        if (lv_tick_elaps(away_at) > BLIP_MS) pill_move(true);
+    }
+    else if (!pill_down || lv_tick_elaps(back_at) > 1700) { lost = false; pill_move(false); }
 }
 
 bool status_sync(void) {
@@ -145,6 +154,7 @@ bool status_sync(void) {
     pill_sync(kind != NOTHING);
     return kind != NOTHING;
 }
+const char *status_message(void) { return pill_down ? lv_label_get_text(pill_text) : "none"; }
 void status_center(bool on) { beside = on; pill_place(); }
 
 void status_create(lv_obj_t *page, lv_obj_t *screen, home_t *h, void (*on_home)(void), void (*on_set_up)(bool)) {
@@ -158,7 +168,7 @@ void status_create(lv_obj_t *page, lv_obj_t *screen, home_t *h, void (*on_home)(
     pill_spin = brand_spinner(pill, 22, 2);
     pill_text = w_text(pill, "", &inter_18, C_TEXT);
     pill_try = w_text(pill, "Try again", &inter_18b, C_BLUE);
-    w_tap(pill, on_try, NULL);
+    w_tap(pill, on_pill, NULL);
     root = w_box(screen, 0, 0, PANEL_W, PANEL_H, C_BG, 0);
     lv_obj_add_flag(root, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(root, LV_OBJ_FLAG_HIDDEN);

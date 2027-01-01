@@ -29,13 +29,22 @@ const tests = {
     const { hub, file } = await paired();
     assert.equal(fs.statSync(file).mode & 0o777, 0o600);
     const before = pairings(hub);
-    await runPanel(own(hub.port, file), '--until', 'live', '--see', 'Hallway').ended;
+    await runPanel(own(hub.port, file), '--until', 'live', '--see', 'Hallway', '--wait', '4000', '--see', 'message: none',
+      '--tap', '512,91', '--wait', '1500', '--see', 'live', '--see', 'message: none').ended;     // no message stays, and nothing starts again
     assert.equal(pairings(hub), before); assert.equal((await hub.post('panels', {})).panels.length, 1);
     await hub.stop();
   },
+  async 'a slow Hub: no message is left behind, and a tap does not start again'() {
+    const first = await paired(), { file } = first, { directory, tls, port } = first.hub; await first.hub.stop();
+    const late = (ms) => (req, res) => { const end = res.end.bind(res); res.end = (...a) => { setTimeout(() => end(...a), ms); return res; }; };
+    const hub = await startHub(port, { directory, tls, request: (req, res) => { if (res && req.url.endsWith('/v1/session')) late(2500)(req, res); },
+      wrap: (server) => { const open = server.listeners('upgrade').at(-1); server.off('upgrade', open).on('upgrade', (...a) => setTimeout(() => open.apply(server, a), 700)); } });
+    await runPanel(own(hub.port, file), '--until', 'live', '--wait', '4000', '--see', 'message: none', '--tap', '512,91', '--wait', '1500', '--see', 'live', '--see', 'message: none').ended;
+    await hub.stop();
+  },
   async 'the Hub restarts: the panel comes back by itself'() {
-    const { hub, file } = await paired(), panel = runPanel(own(hub.port, file), '--see', 'live', '--see', 'lost', '--see', 'live');
-    await panel.see('live'); await hub.stop(); await panel.see('lost');
+    const { hub, file } = await paired(), panel = runPanel(own(hub.port, file), '--see', 'live', '--wait', '3000', '--see', 'message: none', '--see', 'lost', '--see', 'message: Hub not reachable', '--see', 'live', '--see', 'message: Connected', '--see', 'message: none');
+    await panel.see('message: none'); await hub.stop(); await panel.see('lost');
     const again = await startHub(hub.port, { directory: hub.directory, tls: hub.tls });
     await panel.ended;
     assert.equal(pairings(again), 0);
