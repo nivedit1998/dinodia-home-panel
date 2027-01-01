@@ -146,7 +146,7 @@ The panel signs the parts `dinodia-panel-session-v1`, `hubId`, `installationId`,
 
 **Refresh.** Only a person's tap sends `POST /floorplan/refresh`, once, never repeated by itself. The Hub checks the session, answers `202 {}` at once and, at most once a minute for the whole Hub, asks the Platform for the plan. If this panel's rooms look different it sends `changed: floorplan`. Too soon, or no internet: still 202, and nothing happens. The panel ignores the answer and reads the Hub's copy as usual.
 
-**Changes by themselves.** With a panel paired, the Hub puts `homePanelFloorplanV1: true` in its signed sync capabilities. The reply may then carry `floorplanDigest`. The Hub fetches only when it differs from the digest it last fetched, and keeps its copy when it is missing. Loss of Home or authority clears the copy.
+**Changes by themselves.** With a panel paired, the Hub puts `homePanelFloorplanV1: true` in its signed sync capabilities. The reply may then carry `floorplanVersion`, 64 hex characters that the database works out in one small query. The same value comes with a fetched plan. The Hub fetches only when it differs from the version it last fetched, and keeps its copy when it is missing. `floorplanDigest` in the fetched plan only proves the plan arrived whole. Loss of Home or authority clears the copy.
 
  A chosen room the plan does not place is shown on a page called "Other rooms", so a missing plan never stops control. The panel keeps the plan in memory only and does not need `If-None-Match`.
 
