@@ -114,8 +114,8 @@ const tests = {
   'the real Hub server turns the radiator, and says so when it does not': () => home(async (h) => {
     await h.start();
     const plus = ['--tap', '957,159'], see = (t) => ['--see', t];
-    const p = await h.pair(...see('Radiator 21.0 now 19.5;'), '--wait', '4500', '--tap', '310,330', '--wait', '1200', ...plus, ...see('Radiator 21.5 now 19.5 waiting;'), ...see('Radiator 21.5 now 19.5;'), '--wait', '500', '--shot', 'SHOT',
-      '--tap', '690,230', '--wait', '1500', '--tap', '971,51', '--wait', '900', '--tap', '310,330', '--wait', '1200', ...see('Radiator 24.0 now 20.1;'),
+    const p = await h.pair(...see('Radiator 21.0 now 19.5;'), '--wait', '4500', '--tap', '512,330', '--wait', '1200', ...plus, ...see('Radiator 21.5 now 19.5 waiting;'), ...see('Radiator 21.5 now 19.5;'), '--wait', '500', '--shot', 'SHOT',
+      '--tap', '690,230', '--wait', '1500', '--tap', '672,51', '--wait', '1200', ...see('Radiator 24.0 now 20.1;'),
       ...plus, ...see('Radiator 24.0 now 20.1 failed;'), ...see('Radiator 24.0 now 20.1;'), ...see('Radiator 24.0 now 20.2;'), ...plus, ...see('Radiator 24.5 now 20.2 waiting;'), ...see('Radiator 24.0 now 20.2 failed;'), '--wait', '300');
     await p.see('Radiator 21.5 now 19.5;'); for (let i = 0; i < 100 && !fs.existsSync(p.shot); i++) await wait(50);
     await wait(3000); assert.equal((await h.tell({})).dispatches, 1, 'the light is view only: nothing is sent for it');
@@ -126,7 +126,7 @@ const tests = {
   }),
   'a power cut while the radiator is being set never sends it again': () => home(async (h) => {
     await h.start();
-    const p = await h.pair('--see', 'Radiator 21.0 now 19.5;', '--wait', '4500', '--tap', '310,330', '--wait', '1200', '--tap', '957,159', '--see', 'Radiator 21.5 now 19.5 waiting;', '--see', 'lost', '--see', 'live | Hallway: Hall light Off; Radiator 21.0 now 19.5;', '--wait', '2500');
+    const p = await h.pair('--see', 'Radiator 21.0 now 19.5;', '--wait', '4500', '--tap', '512,330', '--wait', '1200', '--tap', '957,159', '--see', 'Radiator 21.5 now 19.5 waiting;', '--see', 'lost', '--see', 'live | Hallway: Hall light Off; Radiator 21.0 now 19.5;', '--wait', '2500');
     await h.tell({ set: { mode: 'silent' } }); await p.see('Radiator 21.5 now 19.5 waiting;');
     for (let i = 0; i < 40 && !(await h.tell({})).dispatches; i++) await wait(20);
     await h.kill(); await p.see('lost'); await h.start(); await p.ended; assert.equal((await h.tell({})).dispatches, 0);
